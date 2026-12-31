@@ -5,6 +5,9 @@ import { EditorView } from '@codemirror/view';
 import { openSearchPanel } from '@codemirror/search';
 import { unifiedMergeView } from '@codemirror/merge';
 import { createEditor, ext } from '../../src/editor.js';
+import { undo, redo } from '@codemirror/commands';
+import { indents } from './indents.js';
+import { TOOLS, icon } from './icons.js';
 import { breakpoints, linesOf, setStopped, toggleBreakpoint } from './breakpoints.js';
 import { canRun, command, debugCommand } from './runners.js';
 
@@ -45,9 +48,11 @@ const isDirty = k => { const d = docs.get(k); return !d.diff && d.dirty; };
 const editor = createEditor($('editor'), {
   onChange: text => { const d = cur(); if (!d || d.diff) return; const was = d.dirty; d.dirty = text !== d.saved; if (was !== d.dirty) drawTabs(); },
   onRun: () => commands.run(), onSave: () => commands.save(),
-  extra: () => [breakpoints, EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) place(); })],
+  extra: () => [breakpoints, indents, EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) place(); })],
 });
-function place() { const s = editor.view.state, h = s.selection.main.head, l = s.doc.lineAt(h); $('where').textContent = active ? `Line ${l.number}, column ${h - l.from + 1}` : ''; }
+function place() { const s = editor.view.state, h = s.selection.main.head, l = s.doc.lineAt(h); const sel = s.selection.ranges.reduce((n, r) => n + r.to - r.from, 0);
+  $('where').textContent = !active ? '' : retro() ? `Ln : ${l.number}   Col : ${h - l.from + 1}   Sel : ${sel}` : `Line ${l.number}, column ${h - l.from + 1}`;
+  $('length').textContent = active ? `length : ${s.doc.length}   lines : ${s.doc.lines}` : ''; }
 
 function show(key) {
   if (active && docs.has(active)) docs.get(active).state = editor.view.state;
@@ -111,7 +116,10 @@ function drawTabs() {
   const e = active ? ext(cur().path) : '';
   $('run').disabled = !canRun(e) || cur()?.diff; $('run').style.opacity = $('run').disabled ? .45 : 1;
   $('debug').hidden = e !== 'py' || cur()?.diff;
-  $('lang').textContent = { py: 'Python', java: 'Java', js: 'JavaScript', ts: 'TypeScript', html: 'HTML', css: 'CSS', md: 'Markdown', json: 'JSON', sql: 'SQL', c: 'C', cpp: 'C++', sh: 'Shell' }[e] || e.toUpperCase();
+  $('lang').textContent = { py: 'Python', java: 'Java', js: 'JavaScript', ts: 'TypeScript', html: 'HTML', css: 'CSS', md: 'Markdown', json: 'JSON', xml: 'XML', sql: 'SQL', c: 'C', cpp: 'C++', sh: 'Shell' }[e] || e.toUpperCase();
+  for (const [id, off] of [['save', !active || !isDirty(active)], ['saveAll', !tabs.some(isDirty)], ['closeTab', !active], ['find', !active], ['undo', !active || !!cur().diff], ['redo', !active || !!cur().diff], ['cut', !active || !!cur().diff], ['paste', !active || !!cur().diff], ['copy', !active]]) { const b = $('tools').querySelector(`[data-tool=${id}]`); if (b) b.disabled = off; }
+  $('eol').textContent = active && !cur().diff ? (cur().crlf ? 'Dos\\Windows' : 'Unix') : ''; $('enc').textContent = active ? 'UTF-8' : '';
+  $('title-text').textContent = !folder ? 'Tinker' : retro() ? `${folder}${active ? '/' + cur().path : ''} - Tinker` : base(folder);
   send('unsaved', tabs.some(isDirty));
   if (folder) pref('tabs:' + folder, { tabs: tabs.filter(k => !docs.get(k).diff), active: cur()?.diff ? null : active });
 }
@@ -270,14 +278,18 @@ const branches = attempt(async () => {
 /* ---------- terminals ---------- */
 const terms = new Map(); let term = null, debugging = null;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const retro = () => document.documentElement.dataset.theme === 'retro';
 const dark = () => document.documentElement.dataset.theme === 'dark';
-const colours = () => ({ background: css('--sunk'), foreground: css('--ink'), cursor: css('--go'), selectionBackground: css('--sel'),
+const CMD = { background: '#000000', foreground: '#c8c8c8', cursor: '#c8c8c8', selectionBackground: '#3a5fae', black: '#0c0c0c', red: '#ff6b5e', green: '#3fd04f', yellow: '#e6d44a', blue: '#6f9bff', magenta: '#e57bea', cyan: '#4fd6e0', white: '#c8c8c8',
+  brightBlack: '#8a8a8a', brightRed: '#ff8a80', brightGreen: '#6cf07a', brightYellow: '#fff27a', brightBlue: '#9dbbff', brightMagenta: '#ffa3ff', brightCyan: '#8af4ff', brightWhite: '#ffffff' };
+const colours = () => retro() ? CMD : ({ background: css('--sunk'), foreground: css('--ink'), cursor: css('--go'), selectionBackground: css('--sel'),
   red: css('--err'), green: css('--str'), yellow: css('--ty'), blue: css('--link'), magenta: css('--kw'), cyan: css('--fn'), black: dark() ? '#0b1717' : '#16302e', white: dark() ? '#dfeae6' : '#53706c',
   brightRed: css('--err'), brightGreen: css('--str'), brightYellow: css('--ty'), brightBlue: css('--link'), brightMagenta: css('--kw'), brightCyan: css('--fn'), brightBlack: css('--dim'), brightWhite: css('--ink') });
+const termFont = () => retro() ? '"Courier New", Courier, "Liberation Mono", monospace' : 'ui-monospace, Menlo, monospace';
 async function newTerm(name = 'Terminal') {
   $('panel').hidden = $('split').hidden = false;
   const box = el('div'); $('terms').append(box);
-  const x = new Terminal({ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: size(), theme: colours(), scrollback: 5000, macOptionIsMeta: false }), fit = new FitAddon();
+  const x = new Terminal({ fontFamily: termFont(), fontSize: size(), theme: colours(), scrollback: 5000, macOptionIsMeta: false }), fit = new FitAddon();
   x.loadAddon(fit); x.open(box); fit.fit();
   let id; try { id = await call('termOpen', x.cols, x.rows); } catch (e) { box.remove(); say('The terminal could not start. ' + e.message, true); return null; }
   const t = { id, x, fit, box, name };
@@ -429,11 +441,12 @@ const commands = {
   palette: () => pick('Type a command', NAMES.map(([label, id, note]) => ({ label, note, run: () => go(id) }))),
   run: attempt(run), debug: attempt(debug), breakpoint: () => { if (active && !cur().diff) toggleBreakpoint(editor.view); },
   terminal: () => { if (!terms.size) return newTerm(); const h = !$('panel').hidden; $('panel').hidden = $('split').hidden = h; if (h) editor.view.focus(); else showTerm(term); }, newTerminal: () => newTerm(),
-  bigger: () => size(1), smaller: () => size(-1), theme: () => { const o = ['system', 'light', 'dark'], n = o[(o.indexOf(pref('theme') || 'system') + 1) % 3]; pref('theme', n); send('theme', n); say('Theme: ' + n); setTimeout(theme, 50); },
+  bigger: () => size(1), smaller: () => size(-1), themeRetro: () => setTheme('retro'), themeSystem: () => setTheme('system'), themeLight: () => setTheme('light'), themeDark: () => setTheme('dark'),
+  undo: () => { undo(editor.view); }, redo: () => { redo(editor.view); }, cut: () => send('edit', 'cut'), copy: () => send('edit', 'copy'), paste: () => send('edit', 'paste'),
   branches, async saveBeforeClose() { if (await closeAllKeeping()) send('quitNow'); else send('stay'); },
 };
 const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '⇧⌘N'], ['Open Folder', 'openFolder', '⌘O'], ['Close Folder', 'closeFolder'], ['Save', 'save', '⌘S'], ['Save All', 'saveAll', '⌥⌘S'], ['Run File', 'run', '⌘R'], ['Debug Python File', 'debug', 'F5'], ['Toggle Breakpoint', 'breakpoint', 'F9'],
-  ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Switch Theme', 'theme'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
+  ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
 function go(id) { if (!Object.hasOwn(commands, id)) return; if (needsFolder.has(id) && !folder) return say('Open a folder first.', true); if ($('ask').open && id !== 'saveBeforeClose') return; if ($('palette').open) $('palette').close(); return commands[id](); }
 window.tinker.on('command', go);
 let changeTimer = 0;
@@ -445,7 +458,22 @@ addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', 
 
 /* ---------- looks ---------- */
 const system = matchMedia('(prefers-color-scheme: dark)');
-function theme() { document.documentElement.dataset.theme = system.matches ? 'dark' : 'light'; for (const t of terms.values()) t.x.options.theme = colours(); }
+const skin = () => pref('skin') || 'retro';
+function theme() {
+  const s = skin(); document.documentElement.dataset.theme = s === 'system' ? (system.matches ? 'dark' : 'light') : s;
+  (s === 'retro' ? $('tools') : $('bar')).append($('debug'), $('run'));
+  for (const t of terms.values()) { t.x.options.theme = colours(); t.x.options.fontFamily = termFont(); t.fit.fit(); }
+  editor.view.requestMeasure(); place(); drawTabs();
+}
+function setTheme(s) { pref('skin', s); send('theme', s); theme(); }
+for (const m of ['File', 'Edit', 'Go', 'Run', 'Terminal', 'View', 'Window']) $('menus').append(el('button', { textContent: m, onclick: e => { const r = e.currentTarget.getBoundingClientRect(); send('popMenu', m, r.left, r.bottom); }, aria: { haspopup: 'menu' } }));
+for (const t of TOOLS) {
+  if (!t) { $('tools').append(el('i')); continue; }
+  const b = el('button', { title: t[1], innerHTML: icon(t[0]), onclick: () => go(t[0]), aria: { label: t[1] } });
+  b.onmousedown = e => e.preventDefault();       // keeps the cursor in the editor
+  b.dataset.tool = t[0]; $('tools').append(b);
+}
+for (const [id, what] of [['w-min', 'min'], ['w-max', 'max'], ['w-close', 'close']]) $(id).onclick = () => send('window', what);
 system.onchange = theme;
 function size(by = 0) { const s = Math.min(26, Math.max(10, (pref('size') || 13) + by)); if (by) { pref('size', s); document.documentElement.style.setProperty('--size', s + 'px'); for (const t of terms.values()) { t.x.options.fontSize = s; t.fit.fit(); } editor.view.requestMeasure(); } return s; }
 function drag(id, move) { $(id).onpointerdown = e => { $(id).setPointerCapture(e.pointerId); $(id).onpointermove = move; $(id).onpointerup = $(id).onpointercancel = () => { $(id).onpointermove = null; }; }; }
@@ -453,5 +481,5 @@ const setVar = (k, v) => { document.documentElement.style.setProperty(k, v); pre
 drag('split', e => { const r = $('main').getBoundingClientRect(); setVar('--out', Math.min(85, Math.max(12, (r.bottom - e.clientY) / r.height * 100)) + '%'); });
 drag('side-split', e => setVar('--side', Math.min(600, Math.max(180, e.clientX)) + 'px'));
 for (const k of ['--out', '--side']) if (pref(k)) document.documentElement.style.setProperty(k, pref(k));
-send('theme', pref('theme') || 'system'); document.documentElement.style.setProperty('--size', size() + 'px'); theme(); setTimeout(theme, 100);
+send('theme', skin()); document.documentElement.style.setProperty('--size', size() + 'px'); theme(); setTimeout(theme, 100);
 $('panel').hidden = $('split').hidden = true; view('files'); show(null); welcome();

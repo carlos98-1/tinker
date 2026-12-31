@@ -220,7 +220,10 @@ const messages = {
   unsaved: v => { unsaved = v; win?.setDocumentEdited(v); },
   quitNow: () => { unsaved = false; quitting ? app.quit() : win?.close(); },
   stay: () => { quitting = false; },
-  theme: t => { nativeTheme.themeSource = t; },
+  theme: t => { state.theme = t; saveState(); nativeTheme.themeSource = t === 'retro' ? 'light' : t; lights(); },
+  edit: what => { if (['cut', 'copy', 'paste'].includes(what)) win?.webContents[what](); },
+  window: what => { if (what === 'min') win?.minimize(); else if (what === 'max') win?.isMaximized() ? win.unmaximize() : win?.maximize(); else win?.close(); },
+  popMenu: (label, x, y) => Menu.getApplicationMenu().items.find(i => i.label === label)?.submenu.popup({ window: win, x: Math.round(x), y: Math.round(y) }),
 };
 const own = e => win && e.senderFrame === win.webContents.mainFrame;
 ipcMain.handle('call', async (e, name, ...args) => {
@@ -231,12 +234,15 @@ ipcMain.on('send', (e, name, ...args) => { if (own(e) && Object.hasOwn(messages,
 
 /* ---------- window and menu ---------- */
 let quitting = false;
+// The retro title bar has its own buttons, so the Mac's coloured ones are hidden there.
+const lights = () => { if (process.platform === 'darwin') win?.setWindowButtonVisibility((state.theme || 'retro') !== 'retro'); };
 function createWindow() {
   win = new BrowserWindow({
-    ...state.bounds, minWidth: 700, minHeight: 440, title: 'Tinker', show: false,
+    ...state.bounds, minWidth: 700, minHeight: 440, title: 'Tinker', show: false, titleBarStyle: 'hidden', trafficLightPosition: { x: 13, y: 11 },
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b1717' : '#e6edea',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false, nodeIntegration: false },
   });
+  lights();
   win.loadFile(path.join(__dirname, 'index.html'));
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -259,7 +265,7 @@ function menu() {
     { label: 'Go', submenu: [c('Go to File…', 'CmdOrCtrl+P', 'quickOpen'), c('Go to Line…', 'Ctrl+G', 'goLine'), c('Command Palette…', 'CmdOrCtrl+Shift+P', 'palette')] },
     { label: 'Run', submenu: [c('Run File', 'CmdOrCtrl+R', 'run'), c('Debug Python File', 'F5', 'debug'), c('Toggle Breakpoint', 'F9', 'breakpoint')] },
     { label: 'Terminal', submenu: [c('Show or Hide Terminal', 'Ctrl+`', 'terminal'), c('New Terminal', 'Ctrl+Shift+`', 'newTerminal')] },
-    { label: 'View', submenu: [c('Files', 'CmdOrCtrl+Shift+E', 'files'), c('Git', 'Ctrl+Shift+G', 'git'), line, c('Bigger Text', 'CmdOrCtrl+=', 'bigger'), c('Smaller Text', 'CmdOrCtrl+-', 'smaller'), c('Switch Theme', undefined, 'theme'), line, { role: 'togglefullscreen' }] },
+    { label: 'View', submenu: [c('Files', 'CmdOrCtrl+Shift+E', 'files'), c('Git', 'Ctrl+Shift+G', 'git'), line, c('Bigger Text', 'CmdOrCtrl+=', 'bigger'), c('Smaller Text', 'CmdOrCtrl+-', 'smaller'), { label: 'Theme', submenu: [c('Retro', undefined, 'themeRetro'), c('Match My Mac', undefined, 'themeSystem'), c('Light', undefined, 'themeLight'), c('Dark', undefined, 'themeDark')] }, line, { role: 'togglefullscreen' }] },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] },
   ]));
 }

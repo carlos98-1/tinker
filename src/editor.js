@@ -12,6 +12,7 @@ import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
+import { xml } from '@codemirror/lang-xml';
 import { sql } from '@codemirror/lang-sql';
 import { tags as t } from '@lezer/highlight';
 
@@ -30,15 +31,16 @@ const javaLanguage = () => {
 };
 const languages = {
   java: javaLanguage, py: python, js: javascript, mjs: javascript, jsx: () => javascript({ jsx: true }), ts: () => javascript({ typescript: true }),
-  tsx: () => javascript({ jsx: true, typescript: true }), html, htm: html, css, json, md: markdown, sql,
+  tsx: () => javascript({ jsx: true, typescript: true }), html, htm: html, css, json, md: markdown, sql, xml, svg: xml,
 };
 const colours = syntaxHighlighting(HighlightStyle.define([
   { tag: [t.keyword, t.operatorKeyword, t.modifier, t.bool, t.null, t.self], color: 'var(--kw)' },
-  { tag: [t.string, t.special(t.string), t.regexp], color: 'var(--str)' },
+  { tag: [t.string, t.attributeValue, t.special(t.string), t.regexp], color: 'var(--str)', fontWeight: 'var(--strw, inherit)' },
   { tag: [t.number, t.atom, t.escape], color: 'var(--num)' },
-  { tag: [t.comment, t.meta], color: 'var(--com)', fontStyle: 'italic' },
+  { tag: [t.comment, t.meta], color: 'var(--com)', fontStyle: 'var(--comst, italic)' },
   { tag: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.function(t.variableName)), t.tagName, t.link], color: 'var(--fn)' },
-  { tag: [t.className, t.typeName, t.attributeName, t.standard(t.variableName)], color: 'var(--ty)' },
+  { tag: [t.className, t.typeName, t.standard(t.variableName)], color: 'var(--ty)' },
+  { tag: t.attributeName, color: 'var(--attr, var(--ty))' },
   { tag: t.heading, fontWeight: 'bold', color: 'var(--fn)' },
   { tag: t.strong, fontWeight: 'bold' }, { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.invalid, color: 'var(--err)' },

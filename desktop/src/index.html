@@ -7,6 +7,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="title"><img src="icon.png" alt=""><span id="title-text">Tinker</span>
+  <button id="w-min" aria-label="Minimise"><svg viewBox="0 0 12 12"><path d="M2 10h5"/></svg></button><button id="w-max" aria-label="Zoom"><svg viewBox="0 0 12 12"><path d="M2 2h8v8H2zM2 3h8"/></svg></button><button id="w-close" aria-label="Close window"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>
+<nav id="menus" aria-label="Menus"></nav>
+<div id="tools" role="toolbar" aria-label="Tools"></div>
 <div id="app" class="desk">
   <aside id="side">
     <nav id="views" role="tablist" aria-label="Sidebar"><button data-view="files" role="tab">Files</button><button data-view="search" role="tab">Search</button><button data-view="git" role="tab">Git <b id="git-count" hidden></b></button></nav>
@@ -36,7 +40,7 @@
       <div id="terms"></div>
     </section>
   </main>
-  <footer id="foot"><button id="branch" hidden></button><span id="msg" role="status"></span><span class="grow"></span><span id="where"></span><span id="lang"></span></footer>
+  <footer id="foot"><button id="branch" hidden></button><span id="msg" role="status"></span><span class="grow"></span><span id="length"></span><span id="where"></span><span id="eol"></span><span id="enc"></span><span id="lang"></span></footer>
 </div>
 <div id="welcome" hidden>
   <div><h1>Tinker</h1>

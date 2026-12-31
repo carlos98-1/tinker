@@ -27,7 +27,7 @@ jobs:
           mkdir -p shots "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1 --ignore-scripts
           cd "$GITHUB_WORKSPACE"
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" EL=/Applications/Tinker.app/Contents/MacOS/Tinker SHOTS="$PWD/shots"
-          for t in files git debug close; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
+          for t in files git debug close retro; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
           ! grep -E 'FAIL|Error' log.txt
       - uses: actions/upload-artifact@v4
         if: always()

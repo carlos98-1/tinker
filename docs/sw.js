@@ -1,6 +1,6 @@
 // Two jobs: make the app work offline, and add the two headers that let a
 // running program pause and wait for input(). GitHub Pages can't set headers itself.
-const CACHE = 'tinker-5eaa5b8f44';
+const CACHE = 'tinker-16178ce748';
 const ASSETS = ["./","app.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","java-worker.js","java/LICENSE","java/THIRD-PARTY-NOTICES.md","java/compile-classlib-teavm.bin","java/compiler.wasm","java/compiler.wasm-deobfuscator.wasm","java/runtime-classlib-teavm.bin","js-worker.js","manifest.webmanifest","py-worker.js","pyodide/pyodide-lock.json","pyodide/pyodide.asm.mjs","pyodide/pyodide.asm.wasm","pyodide/python_stdlib.zip","style.css"];
 
 self.addEventListener('install', e => {

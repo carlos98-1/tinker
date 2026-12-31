@@ -43,6 +43,8 @@ The Mac app adds real folders, a terminal, Git, search across files and Python d
 curl -fsSL https://carlos98-1.github.io/tinker/desktop/install.sh | bash
 ```
 
+It opens with a retro look, like a Windows XP text editor. To change it, use **View > Theme**.
+
 The code is in `desktop/`, and `npm run build` packs it into `docs/desktop/`. `.github/workflows/mac.yml` installs and tests it on a Mac after each change. To remove the app, move Tinker to the Bin.
 
 ## Limits of the web version

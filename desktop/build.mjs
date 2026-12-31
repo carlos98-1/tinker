@@ -10,7 +10,7 @@ const common = { absWorkingDir: import.meta.dirname, bundle: true, minify: true,
 await build({ ...common, minify: false, entryPoints: ['src/main.js', 'src/preload.js'], platform: 'node', format: 'cjs', external: ['electron', 'node-pty'], outdir: 'app' });
 await build({ ...common, entryPoints: ['src/renderer.js'], format: 'iife', target: 'chrome130', outdir: 'app' });
 await cp('src/index.html', 'app/index.html');
-await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css')].join('\n'));
+await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css'), await readFile('src/retro.css')].join('\n'));
 await cp('../static/icons/icon-512.png', 'app/icon.png');
 console.log('Built desktop/app');
 
