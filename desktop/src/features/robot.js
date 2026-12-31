@@ -1,3 +1,5 @@
+import { explain } from './tutor-words.js';
+
 // The robot from the icon. It peeks over the bottom of the editor, watches programs run, and points at the line that crashed.
 const HEAD = ['.......o.......', '.......k.......', '..kkkkkkkkkkk..', '.kbbbbbbbbbbbk.', '.kbsssssssssbk.', 'kkbsssssssssbkk', 'okbsssssssssbko', 'okbsssssssssbko', 'kkbsssssssssbkk', '.kbsssssssssbk.', '.kccccccccccck.', '..kkkkkkkkkkk..'];
 const C = { k: '#1d2742', b: '#efe8cf', c: '#d5cba8', s: '#12204a', o: '#f59a1e', w: '#ffffff', g: '#6cf07a', y: '#ffd34d', a: '#8fd3ff' };
@@ -18,11 +20,11 @@ export function crash(text) {
   let m;
   if (/^KeyboardInterrupt\b|\^C/m.test(text)) return null;
   const python = text.lastIndexOf('Traceback (most recent call last)'), at = [...text.matchAll(/^\s*File "([^"]+)", line (\d+)/gm)].map(m => ({ file: m[1], line: +m[2] }));
-  const error = [...text.matchAll(/^((?:\w+\.)*[A-Z]\w*(?:Error|Exception|Exit|Warning|Interrupt|Iteration))(?::|$)/gm)].at(-1)?.[1];
-  if (python >= 0 || at.length && /^(SyntaxError|IndentationError|TabError)\b/m.test(text)) return { name: (error || 'Error').split('.').pop(), at };
-  if ((m = text.match(/^Exception in thread "[^"]*" ([\w.$]+)/m))) return { name: m[1].split(/[.$]/).pop(), at: [...text.slice(m.index).matchAll(/^\s+at [\w.$<>/]+\(([\w$]+\.java):(\d+)\)/gm)].map(m => ({ file: m[1], line: +m[2] })).reverse() };
-  if ((m = text.match(/^(.+?\.\w+):(\d+):(?:\d+:)? (?:fatal )?error: /m))) return { name: 'It didn’t compile', at: [{ file: m[1], line: +m[2] }] };
-  if ((m = text.match(/^(?:Uncaught )?([A-Z]\w*Error)\b.*\n\s+at /m))) return { name: m[1], at: [...text.matchAll(/\(?((?:file:\/\/)?\/[^\s():]+):(\d+):\d+\)?$/gm)].map(m => ({ file: m[1].replace('file://', ''), line: +m[2] })).reverse() };
+  const error = [...text.matchAll(/^((?:\w+\.)*[A-Z]\w*(?:Error|Exception|Exit|Warning|Interrupt|Iteration))(?::|$)/gm)].at(-1), said = error ? text.slice(error.index + error[0].length).split('\n')[0].trim() : '';
+  if (python >= 0 || at.length && /^(SyntaxError|IndentationError|TabError)\b/m.test(text)) return { name: (error?.[1] || 'Error').split('.').pop(), message: said, lang: 'py', at };
+  if ((m = text.match(/^Exception in thread "[^"]*" ([\w.$]+)(?:: (.*))?/m))) return { name: m[1].split(/[.$]/).pop(), message: m[2] || '', lang: 'java', at: [...text.slice(m.index).matchAll(/^\s+at [\w.$<>/]+\(([\w$]+\.java):(\d+)\)/gm)].map(m => ({ file: m[1], line: +m[2] })).reverse() };
+  if ((m = text.match(/^(.+?\.\w+):(\d+):(?:\d+:)? (?:fatal )?error: (.*)/m))) return { name: 'It didn’t compile', kind: 'build', message: m[3], lang: m[1].endsWith('.java') ? 'java' : '', at: [{ file: m[1], line: +m[2] }] };
+  if ((m = text.match(/^(?:Uncaught )?([A-Z]\w*Error)\b(?:: )?(.*)\n\s+at /m))) return { name: m[1], message: m[2], lang: '', at: [...text.matchAll(/\(?((?:file:\/\/)?\/[^\s():]+):(\d+):\d+\)?$/gm)].map(m => ({ file: m[1].replace('file://', ''), line: +m[2] })).reverse() };
   if (/^(zsh|bash|-?\w*sh): .*(command not found|no such file)|^error: |Segmentation fault|^.*: fatal error|^Unable to locate a Java Runtime/im.test(text)) return { name: 'It couldn’t run', at: [] };
   return null;
 }
@@ -53,7 +55,24 @@ export default ctx => {
     clearTimeout(nap); nap = setTimeout(() => feel(next === 'idle' ? 'asleep' : 'idle'), next === 'idle' ? 240000 : next === 'happy' ? 4000 : next === 'worried' ? 30000 : 2 ** 31 - 1);
     live();
   }
-  bot.onclick = async () => { if (spot) { const s = spot; await open(s.path, s.line); feel('idle'); } else if (mood !== 'running') feel('happy', ['Hello!', 'Beep boop.', 'You’ve got this.', 'Nice code.'][Math.floor(Math.random() * 4)]); };
+  // ---------- the tutor: what the last error means, and hints one at a time ----------
+  let last = null;
+  const card = el('section', { id: 'tutor', hidden: true, tabIndex: -1, aria: { label: 'About this error' } }); $('perch').append(card);
+  function shut() { if (card.hidden) return; const had = card.contains(document.activeElement); card.hidden = true; if (had) ctx.editor.view.focus(); }
+  function teach() {
+    if (!last) return ctx.say('No error to explain. Run a program first.');
+    const e = last, { what, hints } = explain({ ...e, name: e.kind || e.name }), list = el('ol', { aria: { live: 'polite' } });
+    const more = el('button', { className: 'main', onclick: () => { list.append(el('li', { textContent: hints[list.children.length] })); label(); list.lastChild.scrollIntoView({ block: 'nearest' }); } });
+    const label = () => { const left = hints.length - list.children.length; more.hidden = !left; more.textContent = list.children.length ? `Another hint (${left} left)` : 'Give me a hint'; if (!left) card.focus(); };
+    const go = e.where && el('button', { textContent: `Go to line ${e.where.line}`, onclick: () => open(e.where.path, e.where.line) });
+    card.replaceChildren(el('header', {}, el('b', { textContent: e.name + (e.where ? `, ${base(e.where.path)} line ${e.where.line}` : '') }), el('button', { className: 'x', textContent: '×', title: 'Close', onclick: shut, aria: { label: 'Close' } })),
+      el('p', { textContent: what }), list, el('footer', {}, more, ...(go ? [go] : [])));
+    label(); card.style.maxHeight = Math.max(150, $('editor').clientHeight - 60) + 'px'; card.hidden = false; card.focus();
+  }
+  card.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
+  function crashed(c, where) { last = { ...c, where }; feel('worried', where ? `${c.name}, line ${where.line}` : c.name, where); bot.title = 'What does this mean?'; bot.setAttribute('aria-label', `Robot: ${bubble.textContent}. Explain it.`); }
+
+  bot.onclick = async () => { if (!card.hidden) return shut(); if (mood === 'worried' && last) { const s = spot; if (s) await open(s.path, s.line); feel('idle'); teach(); } else if (spot) { const s = spot; await open(s.path, s.line); feel('idle'); } else if (mood !== 'running') feel('happy', ['Hello!', 'Beep boop.', 'You’ve got this.', 'Nice code.'][Math.floor(Math.random() * 4)]); };
   bot.onmousedown = e => e.preventDefault();
   addEventListener('keydown', () => { if (mood === 'asleep') feel('idle'); }, true);
 
@@ -72,7 +91,7 @@ export default ctx => {
   }
   async function watch(t, path) {
     const mine = ++watching, mark = t.x.registerMarker(0), began = Date.now(); let quiet = 0, busySeen = false;
-    feel('running');
+    feel('running'); last = null; shut();
     while (mine === watching && ctx.terms.has(t.id)) {
       await new Promise(r => setTimeout(r, 200));
       const busy = await call('termBusy', t.id).catch(() => true); busySeen ||= busy;
@@ -83,14 +102,17 @@ export default ctx => {
     if (mine === watching) {
       if (!ctx.terms.has(t.id)) return feel('idle');
       const c = mark.isDisposed ? null : crash(printed(t, mark)), where = c && await find(c.at, path);
-      if (mine === watching) c ? feel('worried', where ? `${c.name}, line ${where.line}` : c.name, where) : feel('happy');
+      if (mine === watching) c ? crashed(c, where) : feel('happy');
     }
     mark.dispose();
   }
   feel('idle');
   return {
-    on: { theme: live, run: (t, path) => { watch(t, path); }, folder: () => { watching++; feel('idle'); } },
-    commands: { robot: () => { bot.hidden = !bot.hidden; pref('robot', !bot.hidden); live(); } },
-    names: [['Show or Hide the Robot', 'robot']],
+    on: { theme: live, run: (t, path) => { watch(t, path); }, folder: () => { watching++; last = null; shut(); feel('idle'); },
+      // From the Python debugger: { name, message, lang, where }. From the Tests view: 'start', or 'end' with { passed, failed }.
+      crash: c => { watching++; crashed(c, c.where); },
+      tests: (what, r = {}) => { watching++; if (what === 'start') { last = null; shut(); feel('running'); } else if (r.failed) { last = null; feel('worried', r.failed === 1 ? '1 test failed' : `${r.failed} tests failed`); } else if (r.passed) feel('happy', r.passed === 1 ? 'The test passed' : `All ${r.passed} tests passed`); else feel('idle'); } },
+    commands: { robot: () => { bot.hidden = !bot.hidden; pref('robot', !bot.hidden); live(); }, explain: teach },
+    names: [['Explain the Last Error', 'explain'], ['Show or Hide the Robot', 'robot']],
   };
 };

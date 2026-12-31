@@ -1,0 +1,92 @@
+// What the robot says about an error: what it means in plain words, then hints one at a time. A hint asks or points; it
+// never gives the corrected code. `e` is { name, message, lang, code } where code is the text of the line that failed.
+const q = s => `“${String(s).trim().slice(0, 80)}”`;
+const count = (n, thing) => `${n} ${thing}${+n === 1 ? '' : 's'}`;
+const range = n => +n === 0 ? 'It is empty, so no position exists in it.' : +n === 1 ? 'It has 1 item, and its position is 0.' : `It has ${n} items, so the positions are 0 to ${n - 1}.`;
+const LOOPS = 'If this is in a loop, what is the value of the counter the first time round, and the last time?';
+const DEBUG = 'Click beside the line number to add a red dot, then press Debug. The panel shows every variable just before it goes wrong.';
+
+const python = {
+  NameError(e) {
+    const n = e.message.match(/name '([^']+)'/)?.[1];
+    return { what: `Python doesn’t know the name ${n ? q(n) : 'used here'}. Nothing with exactly that name exists yet at this point.`, hints: ['Compare the spelling with the place you created it, including capital letters.', 'Is it created further down, or inside another function? Names made inside a function don’t exist outside it.', 'If you meant text and not a variable, what does Python need around text?'] };
+  },
+  UnboundLocalError: () => ({ what: 'This function uses a variable before giving it a value. Because the function assigns to that name somewhere, Python treats it as a new variable belonging to the function, even if one with the same name exists outside.', hints: ['Find where the function gives it a value. Can Python reach the failing line without going through that one?', 'If it is set inside an “if”, what happens when the condition is false?', 'If you meant the one outside, how could the function be given it instead?'] }),
+  TypeError(e) {
+    let m;
+    if (/NoneType/.test(e.message)) return { what: 'Something on this line is None, which means “nothing here”, and it is being used as if it were a real value.', hints: ['Which name on this line could be None? Print each one just before it.', 'If it came from a function, does that function return something on every path? One that ends without “return” gives None.', 'Some methods, such as sort and append on a list, change the list and give back None. Is one of those being stored?'] };
+    if ((m = e.message.match(/missing (\d+) required .*?arguments?: (.+)/))) return { what: `This call leaves out ${count(m[1], 'thing')} the function needs: ${m[2]}.`, hints: ['Look at the “def” line. Which values does it ask for, and in what order?', 'If it is a method, are you calling it on an object, or on the class itself?', 'F12 on the function’s name takes you to where it is defined.'] };
+    if ((m = e.message.match(/takes (?:from )?(.+?) positional arguments? but (\d+)/))) return { what: `The function takes ${count(m[1].replace(/ to /, '–'), 'value')}, but this call gives it ${m[2]}.`, hints: ['Compare the call with the “def” line, one value at a time.', 'For a method, Python passes the object itself first. Does the “def” line have a place for it?'] };
+    if ((m = e.message.match(/can only concatenate (\w+) \(not "(\w+)"\)/)) || (m = e.message.match(/unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'/))) return { what: `The two sides are different kinds of value (${e.message.match(/"(\w+)"|'(\w+)' and/) ? m.slice(-2).join(' and ') : 'they don’t match'}), and Python won’t guess how to combine them.`, hints: ['What type is each side? Point at a variable to see, or print type(…) of it.', 'Did one come from input() or a file? Those always give you text, even if it looks like a number.', 'Which kind do you want the result to be? Turn the other side into that first.'] };
+    if ((m = e.message.match(/'(\w+)' object is not callable/))) return { what: `There are round brackets after something that is a ${m[1]}, not a function, so Python can’t call it.`, hints: ['Did you mean square brackets, to pick an item?', 'Have you used the name of a function, such as list, sum or max, as a variable earlier on?'] };
+    if ((m = e.message.match(/'(\w+)' object is not (iterable|subscriptable)/))) return { what: m[2] === 'iterable' ? `This tries to go through a ${m[1]} one item at a time, but it is a single value.` : `This uses square brackets on a ${m[1]}, which has no items to pick from.`, hints: ['What did you expect this variable to hold, and what does it hold? Print it just before.', 'If you wanted to count up to a number, what makes a list of numbers to loop over?'] };
+    if (/indices must be integers/.test(e.message)) return { what: 'The square brackets contain something that isn’t a whole number, but a list or text needs a position number.', hints: ['Is this really a dictionary, or a list of dictionaries that you need to go into first?', 'In “for x in things”, x is the item itself, not its position.'] };
+    return { what: 'A value is the wrong kind for what this line does with it.', hints: ['What type is each value on this line? Point at a variable to see.', 'Values from input() and files are text until you convert them.', DEBUG] };
+  },
+  ValueError(e) {
+    let m;
+    if ((m = e.message.match(/invalid literal for int\(\).*?: (.+)|could not convert string to float: (.+)/))) return { what: `This tries to turn ${(m[1] || m[2]).trim()} into a number, but it doesn’t look like one.`, hints: ['Where does this text come from? Print it with repr(…) to see hidden spaces and line ends.', 'Could it be empty, a heading, or have a decimal point or £ in it?', 'What should your program do when someone types something that isn’t a number?'] };
+    if (/unpack/.test(e.message)) return { what: 'The number of names on the left doesn’t match the number of values on the right.', hints: ['Count both sides. Print the right-hand side to see what is really in it.', 'If it comes from a file, is one of the lines blank or shorter than the others?'] };
+    return { what: 'The value is the right type, but it isn’t one this operation can use.', hints: ['Print the value just before this line. Is it what you expected?', 'What values are allowed here? The message often says.', DEBUG] };
+  },
+  IndexError: () => ({ what: 'This asks for a position that doesn’t exist. Positions start at 0, so the last one is one less than the length.', hints: ['Print the index and the length just before this line. How far apart are they?', LOOPS, 'Could the list be empty?'] }),
+  KeyError: e => ({ what: `The dictionary has no key ${e.message ? e.message.trim().slice(0, 80) : 'like that'}. (In pandas, there is no column or row with that name.)`, hints: ['Print the keys just before this line. Is it there with different capitals or a space?', 'Text and numbers are different keys: "1" isn’t 1.', 'If it may be missing for a good reason, what should your program do then?'] }),
+  AttributeError(e) {
+    const m = e.message.match(/'(\w+)' object has no attribute '(\w+)'/), n = e.message.match(/module '([\w.]+)' has no attribute '(\w+)'/);
+    if (m?.[1] === 'NoneType') return python.TypeError(e);
+    if (n) return { what: `The module ${q(n[1])} has nothing called ${q(n[2])}.`, hints: ['Check the spelling. Type the dot again to see what is really in it.', `Do you have a file of your own called ${n[1]}.py? Python would use that instead of the real one.`] };
+    return { what: m ? `This value is a ${m[1]}, and a ${m[1]} has nothing called ${q(m[2])}.` : 'This value has nothing with that name.', hints: ['Is the variable the type you think it is? Point at it to see.', 'Check the spelling and capitals. Type the dot again to see what it can do.', 'If it is your own class, is that attribute set in __init__, with “self.” in front?'] };
+  },
+  ZeroDivisionError: () => ({ what: 'This divides by zero, which has no answer.', hints: ['Which value is under the division? How did it become 0?', 'If it is a count or a length, what happens when there is nothing to count?', 'What would be a sensible result in that case?'] }),
+  RecursionError: () => ({ what: 'A function kept calling itself until Python gave up. It never reached a point where it stops.', hints: ['What is the simplest input, where the answer is known without another call? Is that checked first?', 'Does each call get closer to that simplest input?', 'Try it by hand with a tiny input and write down each call.'] }),
+  ModuleNotFoundError(e) { const n = e.message.match(/'([^']+)'/)?.[1]; return { what: `Python can’t find anything called ${q(n || 'that')} to import.`, hints: ['If it is one of your own files, is it in the same folder, and spelt the same way?', 'If it is a library, it has to be installed first, for the same Python that runs your code.', 'The name you install is sometimes different from the name you import. The library’s website shows both.'] }; },
+  ImportError: () => ({ what: 'The module was found, but not the name you asked for from it.', hints: ['Check the spelling of the name after “import”.', 'Do two of your files import each other? Then one of them is only half ready.'] }),
+  FileNotFoundError(e) { const n = e.message.match(/'([^']+)'/)?.[1]; return { what: `There is no file at ${n ? q(n) : 'that place'}, looking from the folder the program runs in.`, hints: ['Is it in the folder you opened in Tinker, or in one inside it? The path has to say so.', 'Check the exact name, including the ending. Your Mac can hide endings such as .txt.'] }; },
+  EOFError: () => ({ what: 'The program asked for input, but there was none left to read.', hints: ['How many times does input() run, and how many answers were given?'] }),
+  AssertionError: () => ({ what: 'An “assert” checked that something was true, and it wasn’t.', hints: ['Read the condition aloud. Which part of it is false?', 'Print both sides. Is the code wrong, or what the check expects?'] }),
+  UnicodeDecodeError: () => ({ what: 'The file has characters stored in a different way from the one Python expected.', hints: ['Where did the file come from? Excel often saves in its own encoding.', 'Look up the “encoding” option of open().'] }),
+  IndentationError: e => ({ what: /expected an indented block/.test(e.message) ? 'Python expected the next line to be indented, because the line before it ends in a colon.' : 'The spaces at the start of this line don’t match the lines around it. In Python they decide which lines belong together.', hints: ['Which “if”, “for” or “def” should this line belong to?', 'Compare its left edge with the line above. Four spaces for each level is usual.'] }),
+  TabError: () => ({ what: 'Some lines here are indented with tabs and others with spaces. They look alike, but Python can’t compare them.', hints: ['Delete the space at the start of these lines and indent them again with the Tab key.'] }),
+  SyntaxError(e) {
+    const s = e.message;
+    if (/was never closed|unmatched|does not match/.test(s)) return { what: `The brackets don’t pair up: ${s}.`, hints: ['Put the cursor beside each bracket. Its partner lights up, if it has one.', 'The real mistake may be a line or two above the one marked.'] };
+    if (/unterminated|EOL while/.test(s)) return { what: 'A piece of text is opened with a quote mark but never closed.', hints: ['Follow the colours. Where does the text colour start, and where should it end?', 'Is there an apostrophe inside the text?'] };
+    if (/expected ':'/.test(s)) return { what: 'Something is missing at the end of this line. Python uses it to show that a block comes next.', hints: ['Compare it with another “if”, “for” or “def” that works. What do they all end with?'] };
+    if (/Maybe you meant '=='/.test(s)) return { what: 'One equals sign stores a value. It doesn’t compare two.', hints: ['What do you want this line to do: store something, or ask a question?'] };
+    return { what: `Python couldn’t read this line as code${s ? `: ${s.trim().slice(0, 120)}` : ''}.`, hints: ['Look just before the place it points to. The mistake is often one word or one line earlier.', 'Check the brackets, quotes, commas and the colon at the end.', 'Is one of your names a word that Python keeps for itself, such as class or return?'] };
+  },
+};
+
+const java = {
+  ArrayIndexOutOfBoundsException(e) { const m = e.message.match(/Index (-?\d+) out of bounds for length (\d+)/); return { what: m ? `This asks for position ${m[1]}. ${range(m[2])}` : 'This asks for a position that doesn’t exist. Positions start at 0, so the last is one less than the length.', hints: [LOOPS, 'Look at the loop’s condition. Should the last value be included?', DEBUG] }; },
+  NullPointerException(e) { const m = e.message.match(/because "([^"]+)" is null/); return { what: `${m ? `${q(m[1].replace(/<local\d+>/, 'a variable'))} is null` : 'Something on this line is null'}, so there is no object there to use.`, hints: ['Where should it get its value? Did “new” ever run for it?', 'An array of objects starts full of nulls. Has each place been filled in?', 'If it came from a method, when does that method give back null?'] }; },
+  ArithmeticException: e => /zero/.test(e.message) ? python.ZeroDivisionError() : { what: 'A calculation here has no exact answer.', hints: ['Print each number in it just before this line.'] },
+  NumberFormatException: e => ({ what: `This tries to turn ${e.message.match(/"[^"]*"/)?.[0] || 'some text'} into a number, but it doesn’t look like one.`, hints: ['Could it have a space, a letter or a decimal point in it, or be empty?', 'What should happen when someone types something that isn’t a number?'] }),
+  ClassCastException: () => ({ what: 'The code says the object is one type, but it is really another.', hints: ['What was really put in there? Look for the “new” that made it.', 'Could you check its type before converting it?'] }),
+  InputMismatchException: () => ({ what: 'The Scanner was asked for one kind of value, such as a whole number, but something else was typed.', hints: ['What did you type, and which next… method was waiting for it?', 'The wrong input stays in the Scanner until something reads it. What does your program do with it?'] }),
+  NoSuchElementException: () => ({ what: 'This asked for the next thing, but there was nothing left.', hints: ['Which “has next” question could you ask first?', 'Was the Scanner closed earlier on?'] }),
+  StackOverflowError: python.RecursionError,
+  OutOfMemoryError: () => ({ what: 'The program used up all the memory it is allowed.', hints: ['Is something being added to a list inside a loop that never ends?'] }),
+  ConcurrentModificationException: () => ({ what: 'A list was changed while a for-each loop was still going through it.', hints: ['Which line inside the loop adds or removes something?', 'Could you collect the changes and make them after the loop? Or look up Iterator’s remove.'] }),
+  FileNotFoundException: () => ({ what: 'There is no file at that place, looking from the folder the program runs in.', hints: ['Is the file in the folder you opened in Tinker, or in one inside it?', 'Check the exact name, including the ending.'] }),
+  IllegalArgumentException: () => ({ what: 'A method was given a value it doesn’t accept.', hints: ['The message usually says which. What did you pass in, and what does it allow?', DEBUG] }),
+  UnsupportedOperationException: () => ({ what: 'This list or object doesn’t allow that change.', hints: ['How was it made? Lists from List.of and Arrays.asList have a fixed size.'] }),
+  build(e) {
+    const s = e.message;
+    if (/cannot find symbol/.test(s)) return { what: 'Java doesn’t know a name on this line.', hints: ['Check the spelling and capitals. Java treats count and Count as different names.', 'Was it declared inside other curly brackets? It only exists between those.', 'If it is a class such as Scanner or ArrayList, does the file import it?'] };
+    if (/incompatible types/.test(s)) return { what: `The value and the place it is going are different types (${s.replace(/.*incompatible types:\s*/, '').slice(0, 90)}).`, hints: ['What type is the variable, and what type is the value on the right?', 'If a decimal is going into an int, what should happen to the part after the point?'] };
+    if (/expected|illegal start|not a statement|unclosed|reached end of file/.test(s)) return { what: `Java couldn’t read this line: ${s.slice(0, 90)}.`, hints: ['Look at the end of the line above. Is a semicolon or bracket missing?', 'Does every { have its own }? Put the cursor beside one to see its partner.'] };
+    if (/missing return/.test(s)) return { what: 'The method promises to give a value back, but there is a way through it that doesn’t.', hints: ['What happens when every “if” in it is false?'] };
+    if (/might not have been initialized/.test(s)) return { what: 'The variable might be used before it has been given a value.', hints: ['Is there a way through the code that skips the line that sets it?'] };
+    if (/unreported exception/.test(s)) return { what: 'This can fail in a way that Java makes you plan for.', hints: ['Should this method deal with the problem, or pass it on to whoever called it?', 'Look up “try and catch” and “throws”.'] };
+    if (/non-static/.test(s)) return { what: 'A static method, such as main, is using something that belongs to an object, but there is no object here.', hints: ['Which object should this happen to? Have you made one with “new”?'] };
+    return { what: `Java wouldn’t build the program: ${s.slice(0, 140)}.`, hints: ['Read the first error first. Later ones are often caused by it.', 'Point at the red underline for more about this line.'] };
+  },
+};
+java.StringIndexOutOfBoundsException = () => ({ what: 'This asks for a character that doesn’t exist. Positions start at 0, so the last is one less than the length.', hints: ['How long is the text? Could it be empty?', LOOPS] });
+java.IndexOutOfBoundsException = java.ArrayIndexOutOfBoundsException;
+
+export function explain(e) {
+  const set = e.lang === 'java' ? java : e.lang === 'py' ? python : {}, entry = Object.hasOwn(set, e.name) ? set[e.name] : null;
+  return entry ? entry({ ...e, message: e.message || '' }) : { what: e.message ? `The program stopped with this message: ${e.message.slice(0, 200)}` : 'The program stopped because something went wrong on this line.', hints: ['Read the last line of the message in the terminal. It usually says what was wrong with which value.', ...(e.lang === 'py' || e.lang === 'java' ? [DEBUG] : ['Print the values on this line just before it runs.'])] };
+}

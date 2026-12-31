@@ -27,7 +27,7 @@ const RUN = {
 export const canRun = ext => Object.hasOwn(RUN, ext);
 // A leading "-" would be read as an option, so such names get "./" in front.
 export const command = (ext, path, text, tmp) => RUN[ext](path.startsWith('-') ? './' + path : path, text, tmp);
-export function debugCommand(path, points) {
+export function debugCommand(path, points, simple) {
   const stops = points.flatMap(b => ['-c', quote(`b ${b.path}:${b.line}`)]);
-  return ['python3 -m pdb', ...stops, ...(points.length ? ['-c', 'c'] : []), quote(path)].join(' ');
+  return ['python3 -m ' + (simple ? 'pdb' : 'tinker_debug'), ...stops, ...(points.length ? ['-c', 'c'] : []), quote(path)].join(' ');
 }

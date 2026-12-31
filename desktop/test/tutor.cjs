@@ -1,0 +1,13 @@
+const {go}=require('./lib.cjs'),fs=require('fs');
+go('tutor',d=>{fs.writeFileSync(d+'/bad.py','def f(d):\n    return d["x"]\n\nf({})\n');fs.writeFileSync(d+'/none.py','a = [2, 1].sort()\nprint(a[0])\n');fs.writeFileSync(d+'/good.py','print(1)\n');fs.writeFileSync(d+'/Main.java','class Main {\n  public static void main(String[] x) {\n    int[] a = new int[2];\n    a[5] = 1;\n  }\n}\n');fs.writeFileSync(d+'/Bad.java','class Bad {\n  void f() {\n    int x = "a";\n  }\n}\n')},async h=>{const {p,ok}=h,card=p.locator('#tutor'),says=()=>card.innerText();
+const crash=async f=>{await h.file(f);await h.sleep(150);await h.cmd('run');await h.until(async()=>/running/.test(await p.locator('#robot').getAttribute('class')),4000);const w=await h.until(async()=>/worried/.test(await p.locator('#robot').getAttribute('class')),30000);if(w)await p.locator('#robot').focus().then(()=>p.keyboard.press('Enter'));return w&&h.until(()=>card.isVisible())};
+await h.cmd('explain');ok('nothing to explain yet',await h.until(async()=>/No error/.test(await h.msg())),await h.msg());
+ok('opens after a crash',await crash('bad.py'),await h.term());ok('names the key',/KeyError, bad.py line 2[\s\S]*no key 'x'/.test(await says()),await says());ok('no hint at first',await card.locator('li').count()===0);
+await card.getByRole('button',{name:'Give me a hint'}).click();ok('one hint',await card.locator('li').count()===1&&/2 left/.test(await says()),await says());await h.shot('tutor-retro');
+await card.getByRole('button',{name:/Another hint/}).click();await card.getByRole('button',{name:/Another hint/}).click();ok('all hints',await card.locator('li').count()===3&&!await card.getByRole('button',{name:/hint/}).isVisible());
+await p.keyboard.press('Escape');ok('Escape closes',!await card.isVisible());await h.cmd('explain');ok('comes back',await h.until(()=>card.isVisible()));
+ok('None',await crash('none.py')&&/is None/.test(await says()),await says());
+ok('java',await crash('Main.java')&&/position 5\. It has 2 items/.test(await says()),[await says(),await h.term()]);
+await h.cmd('themeDark');await h.sleep(300);ok('java build',await crash('Bad.java')&&/different types \(String cannot be converted to int\)/.test(await says()),[await says(),await h.term()]);await h.shot('tutor-dark');
+await h.file('good.py');await h.cmd('run');ok('a new run closes it',await h.until(async()=>!await card.isVisible()));
+});

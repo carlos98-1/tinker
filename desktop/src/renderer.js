@@ -326,8 +326,8 @@ function readDebugger(s) {
   // It prints "> /path/file.py(12)name()" each time it stops.
   const at = lines.findLast(l => /^> .+\(\d+\)/.test(l.text)); if (!at) return;
   const m = at.text.match(/^> (.+?)\((\d+)\)/);
-  s.started = true; s.mark.dispose(); s.mark = s.t.x.registerMarker(at.y + 1 - end);
-  stopAt(s, m[1], +m[2]);
+  s.started = true; s.stops = (s.stops || 0) + 1; s.mark.dispose(); s.mark = s.t.x.registerMarker(at.y + 1 - end);
+  stopAt(s, m[1], +m[2]); emit('debugStop', s);
 }
 window.tinker.on('term', (id, d) => { const t = terms.get(id); if (t) feed(t, d); else early.set(id, [...(early.get(id) || []), d]); });
 window.tinker.on('termExit', id => dropTerm(id));
@@ -365,6 +365,7 @@ async function run() {
 
 /* ---------- debugging ---------- */
 const debuggers = {};      // other languages, added by features
+let simple = false;          // use Python's debugger as it comes, if this terminal can't find Tinker's additions to it
 async function debug() {
   const d = cur(), e = d && ext(d.path); if (!d || d.diff || e !== 'py' && !debuggers[e]) return say('Open a Python or Java file to debug it.', true);
   if (debugging) return dbg('c');
@@ -372,17 +373,18 @@ async function debug() {
   const points = tabs.filter(k => ext(k) === e && !docs.get(k).diff).flatMap(k => linesOf(stateOf(k)).map(line => ({ path: k, line })));
   if (debuggers[e]) return debuggers[e].start(d.path, points);
   if (!points.length) say('No breakpoints, so it stops at the first line. Click beside a line number to add one.');
-  const t = await inTerminal('Debug', debugCommand(d.path, points)); if (!t) return;
+  const t = await inTerminal('Debug', debugCommand(d.path, points, simple)); if (!t) return;
   // Each run gets its own record, so nothing left over from an earlier run can end this one.
   const s = debugging = { t, started: false, leaving: false, mark: t.x.registerMarker(0), began: Date.now() };
-  $('dbg').hidden = false;
+  $('dbg').hidden = false; emit('debugStart', s);
   // The debug bar goes away once the shell is back in charge. Give Python a moment to start before checking.
   const watch = setInterval(async () => {
     if (debugging !== s) return clearInterval(watch);
     const busy = await call('termBusy', t.id).catch(() => false);
-    if (busy) s.started = true; else if (debugging === s && (s.started || Date.now() - s.began > 5000)) endDebug();
+    if (busy) s.started = true; else if (debugging === s && (s.started || Date.now() - s.began > 5000)) { const lost = !simple && !s.stops && /No module named '?tinker_debug/.test(screen(t)); endDebug(); if (lost) { simple = true; clearInterval(watch); debug(); } }
   }, 400);
 }
+const screen = t => { const b = t.x.buffer.active; let out = ''; for (let y = Math.max(0, b.baseY + b.cursorY - 12); y <= b.baseY + b.cursorY; y++) out += b.getLine(y)?.translateToString(true) + ' '; return out; };
 async function stopAt(s, file, line) {
   const rel = file.startsWith(folder + '/') ? file.slice(folder.length + 1) : null;
   if (!rel) return;                      // inside Python's own code
@@ -393,7 +395,7 @@ function clearStop() { for (const k of tabs) { if (k === active) { if (!docs.get
 // A feature's debugger registers { t, send(key), end() } here. `key` is a debug button: c n s r v q. It then calls stopAt and endDebug.
 function beginDebug(s) { debugging = s; $('dbg').hidden = false; }
 function endDebug() { const s = debugging; debugging = null; s?.mark?.dispose(); s?.end?.(); $('dbg').hidden = true; clearStop(); }
-function dbg(k) { if (debugging?.send) { clearStopSoon(k); return debugging.send(k); } if (debugging) { clearStopSoon(k); send('termWrite', debugging.t.id, (k === 'v' ? 'pp {k: v for k, v in locals().items() if not k.startswith("__")}' : k) + '\r'); } }
+function dbg(k) { if (debugging?.send) { clearStopSoon(k); return debugging.send(k); } if (debugging) { clearStopSoon(k); if (k === 'v' && debugging.vars && debugging.stops) return debugging.vars(); if (k !== 'v') emit('debugGo', debugging); send('termWrite', debugging.t.id, (k === 'v' ? 'pp {k: v for k, v in locals().items() if not k.startswith("__")}' : k) + '\r'); } }
 const clearStopSoon = k => { if ('cq'.includes(k)) clearStop(); };
 for (const b of $('dbg').children) b.onclick = () => dbg(b.dataset.d);
 
@@ -467,7 +469,8 @@ const commands = {
 const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '⇧⌘N'], ['Open Folder', 'openFolder', '⌘O'], ['Close Folder', 'closeFolder'], ['Save', 'save', '⌘S'], ['Save All', 'saveAll', '⌥⌘S'], ['Run File', 'run', '⌘R'], ['Debug File', 'debug', 'F5'], ['Toggle Breakpoint', 'breakpoint', 'F9'],
   ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
 function go(id) { if (!Object.hasOwn(commands, id)) return; if (needsFolder.has(id) && !folder) return say('Open a folder first.', true); if ($('ask').open && id !== 'saveBeforeClose') return; if ($('palette').open) $('palette').close(); return commands[id](); }
-// Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), renamed(newPathFor), folder(root), run(terminal, path), theme().
+// Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), renamed(newPathFor), folder(root), run(terminal, path), theme(),
+// and from Python's debugger: debugStart(session), debugStop(session), debugGo(session).
 const ctx = {
   $, el, call, send, say, attempt, pref, base, dirOf, ext, ask, css, retro, dark, editor, docs, terms, emit, on: window.tinker.on,
   get active() { return active; }, get folder() { return folder; }, get tabs() { return tabs; }, get debugging() { return debugging; },

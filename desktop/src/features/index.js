@@ -5,7 +5,8 @@
 //   debuggers         { java: { start(path, breakpoints) } }   on  { event: fn }  see `emit` in renderer.js
 import check from './check.js';
 import jdebug from './jdebug.js';
+import pydebug from './pydebug.js';
 import data from './data.js';
 import robot from './robot.js';
 import update from './update.js';
-export default [check, jdebug, data, robot, update];
+export default [check, jdebug, pydebug, data, robot, update];

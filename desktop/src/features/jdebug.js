@@ -2,19 +2,17 @@
 import { EditorView } from '@codemirror/view';
 import { linesOf } from '../breakpoints.js';
 import { javaDebugCommand, javaPlan } from '../runners.js';
-import { varPanel } from './varpanel.js';
+import { sharedPanel } from './varpanel.js';
 
 export default ctx => {
   const { $, el, call, send, say, pref, base } = ctx, wait = ms => new Promise(r => setTimeout(r, ms));
   let s = null, starting = false, last = null, seq = 0; const answers = new Map();
   const askFor = (what, i, limit) => new Promise(ok => { const mine = s, n = ++seq; if (!mine) return ok(null); answers.set(n, ok); send('jdebugAsk', mine.id, n, what, i, limit); setTimeout(() => { answers.delete(n); ok(null); }, 4000); });
-  const panel = varPanel({
-    el, hide: () => toggle(false), kids: async (id, limit) => await askFor('kids', id, limit) || { rows: [], more: 0 },
+  const { panel, toggle } = sharedPanel(ctx);
+  const source = {
+    kids: async (id, limit) => await askFor('kids', id, limit) || { rows: [], more: 0 },
     async frame(i) { const mine = s, f = s?.frames?.find(f => f.i === i); if (!f) return null; const r = await askFor('frame', i); if (!r || s !== mine || !s.stopped) return null; ctx.stopAt(s, ctx.folder + '/' + pathOf(f.src), f.line); return r.rows; },
-  });
-  // The panel sits to the right of the terminal.
-  const beside = el('div', { id: 'beside' }), box = $('terms'); box.replaceWith(beside); beside.append(box, panel.node);
-  const toggle = on => { pref('vars', on); panel.node.hidden = !on; };
+  };
   const pathOf = src => s.paths.get(src) || (s.root ? s.root + '/' : '') + src;
   const buttons = off => { for (const b of $('dbg').children) if ('cnsr'.includes(b.dataset.d)) b.disabled = off; };
   const plan = path => javaPlan(path, ctx.textOf(path)), busy = t => call('termBusy', t.id).catch(() => false);
@@ -50,12 +48,12 @@ export default ctx => {
   function cancel(mine) { send('jdebugEnd', mine.id); if (s === mine) s = null; }
   function ready(mine) {
     if (ctx.debugging) return cancel(mine);
-    mine.ready = true; if (/^Starting/.test($('msg').textContent)) say(''); ctx.beginDebug(mine); panel.node.hidden = pref('vars') === false; running();
+    mine.ready = true; if (/^Starting/.test($('msg').textContent)) say(''); ctx.beginDebug(mine); panel.use(source); panel.node.hidden = pref('vars') === false; running();
   }
   // Steps are usually instant, so nothing changes on screen unless one takes a while, such as when the program waits for typing.
   function running() { const mine = s; mine.stopped = false; clearTimeout(mine.timer); mine.timer = setTimeout(() => { if (s !== mine || mine.stopped) return; buttons(true); panel.running('Running. If it asks for something, type in the terminal.'); mine.t.x.focus(); }, 250); }
   function press(k) {
-    if (k === 'v') return toggle(panel.node.hidden);
+    if (k === 'v') return toggle();
     if (k === 'q') { s.stopping = true; return send('jdebugEnd', s.id); }
     if (!s.stopped) return;
     send('jdebugGo', s.id, k); running();

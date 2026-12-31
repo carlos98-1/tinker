@@ -46,9 +46,9 @@ curl -fsSL https://carlos98-1.github.io/tinker/desktop/install.sh | bash
 After that, an **Update** button appears in the status bar when there is a new version. You can also use **File > Check for Updates**, or quit Tinker and run the command again.
 
 - **Checking as you type:** mistakes in Python and Java are underlined. F8 goes to the next one, F12 goes to where something is defined. Java needs a JDK, which is free from [adoptium.net](https://adoptium.net).
-- **Debugging:** click beside a line number for a red dot, then press F5.
+- **Debugging:** click beside a line number for a red dot, then press F5. A panel shows your variables, for Python and Java.
 - **Tables and pictures:** `.csv` and `.tsv` files open as tables. `plt.show()` in Python opens a Charts tab.
-- **The robot** watches your programs run. Click it after a crash to go to the line. **View > Show or Hide the Robot** turns it off.
+- **The robot** watches your programs run. Click it after a crash to go to the line, read what the error means and get hints. **View > Show or Hide the Robot** turns it off.
 
 It opens with a retro look, like a Windows XP text editor. To change it, use **View > Theme**.
 
