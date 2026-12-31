@@ -213,7 +213,8 @@ function python(m, docs, report, lost) {
         }
         if (op === 'hover') {
           const r = await ask('textDocument/hover', at), md = r?.contents?.value; if (!md) return { value: null };
-          const about = fromMarkdown(md); if (!about.doc) about.doc = await builtIn(await ask('textDocument/definition', at).catch(() => null));
+          const about = fromMarkdown(md); if (/^[^\n]*: Unknown$/.test(about.code)) return { value: null };      // nothing worth saying
+          if (!about.doc) about.doc = await builtIn(await ask('textDocument/definition', at).catch(() => null));
           return { value: { from: r.range ? offset(d, r.range.start) : pos, to: r.range ? offset(d, r.range.end) : pos, ...about } };
         }
         const r = [await ask('textDocument/definition', at)].flat().filter(Boolean)[0]; if (!r) return { value: null };
