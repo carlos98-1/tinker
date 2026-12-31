@@ -37,8 +37,9 @@ async function openFolder(dir) {
   let timer = 0;
   try {
     watcher = fs.watch(dir, { recursive: true }, (_e, name) => {
-      const parts = String(name || '').split(path.sep);
-      if (parts.some(p => SKIP.has(p) && p !== '.git') || parts[0] === '.git' && !/^(HEAD|index)$/.test(parts[1] || '')) return;
+      const bits = String(name || '').split(path.sep);
+      if (bits.some(p => SKIP.has(p) && p !== '.git') || bits[0] === '.git' && !/^(HEAD|index)$/.test(bits[1] || '')) return;
+      for (const f of parts) f.changed?.(bits.join('/'));
       clearTimeout(timer); timer = setTimeout(() => win?.webContents.send('changed'), 200);
     });
     watcher.on('error', () => {});
