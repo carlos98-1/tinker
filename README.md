@@ -37,15 +37,22 @@ Each launch starts with a clean project. Earlier work is under **Past projects**
 
 ## Tinker for Mac
 
-The Mac app adds real folders, a terminal, Git, search across files and Python and Java debugging. It uses the Python, Java and Git installed on your Mac. To install or update it, quit Tinker, then paste this into Terminal:
+The Mac app adds real folders, a terminal, Git, search across files and Python and Java debugging. It uses the Python, Java and Git installed on your Mac. To install it, paste this into Terminal:
 
 ```bash
 curl -fsSL https://carlos98-1.github.io/tinker/desktop/install.sh | bash
 ```
 
+After that, an **Update** button appears in the status bar when there is a new version. You can also use **File > Check for Updates**, or quit Tinker and run the command again.
+
+- **Checking as you type:** mistakes in Python and Java are underlined. F8 goes to the next one, F12 goes to where something is defined. Java needs a JDK, which is free from [adoptium.net](https://adoptium.net).
+- **Debugging:** click beside a line number for a red dot, then press F5.
+- **Tables and pictures:** `.csv` and `.tsv` files open as tables. `plt.show()` in Python opens a Charts tab.
+- **The robot** watches your programs run. Click it after a crash to go to the line. **View > Show or Hide the Robot** turns it off.
+
 It opens with a retro look, like a Windows XP text editor. To change it, use **View > Theme**.
 
-The code is in `desktop/`, and `npm run build` packs it into `docs/desktop/`. `.github/workflows/mac.yml` installs and tests it on a Mac after each change. To remove the app, move Tinker to the Bin.
+The code is in `desktop/`, and `npm run build` packs it into `docs/desktop/`. `.github/workflows/mac.yml` installs and tests it on a Mac after each change. Each feature has its own files in `desktop/src/features/` and `desktop/src/main/`. To release an update, change `version` and `news` in `desktop/package.json`, build, and push to `main`. To remove the app, move Tinker to the Bin.
 
 ## Limits of the web version
 
@@ -56,4 +63,4 @@ The code is in `desktop/`, and `npm run build` packs it into `docs/desktop/`. `.
 - Packages such as numpy and pandas download the first time a program imports them, so that needs internet.
 - Only text files can be imported.
 
-The Java engine comes from `@live-codes/java-wasm`. Its licences are in `docs/java/`.
+The Java engine comes from `@live-codes/java-wasm`. Its licences are in `docs/java/`. Python checking in the Mac app uses [Pyright](https://github.com/microsoft/pyright) and [pandas-stubs](https://github.com/pandas-dev/pandas-stubs), with their licences in the app.
