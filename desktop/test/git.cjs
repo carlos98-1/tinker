@@ -1,0 +1,12 @@
+const {go}=require('./lib.cjs'),fs=require('fs'),{execSync}=require('child_process');
+go('git',d=>{fs.writeFileSync(d+'/a.py','one\ntwo\n');fs.writeFileSync(d+'/sp ace.txt','hi\n')},async h=>{const {p,ok,proj}=h;const g=c=>execSync('git '+c,{cwd:proj}).toString().trim();
+await h.cmd('git');await p.click('text=Start using Git here');await p.waitForSelector('#commit-msg');await p.fill('#commit-msg','first');await p.click('#git .primary');await p.waitForSelector('#ask[open]');await p.locator('#ask-fields input').nth(0).fill('Test');await p.locator('#ask-fields input').nth(1).fill('t@example.com');await p.click('#ask-yes');
+ok('first commit',await h.until(()=>{try{return g('log --format=%s')==='first'}catch{return false}}),await h.msg());ok('clean',await h.until(async()=>/No changes/.test(await p.locator('#git').innerText())),await p.locator('#git').innerText());ok('message cleared',await p.inputValue('#commit-msg')==='');
+fs.writeFileSync(proj+'/a.py','one\nTWO\nthree\n');fs.writeFileSync(proj+'/sp ace.txt','hi you\n');ok('noticed',await h.until(async()=>await p.locator('#git-count').innerText()==='2'));
+await p.locator('#git .open',{hasText:'a.py'}).click();ok('diff',await h.until(async()=>await p.locator('.cm-deletedChunk').count()>0));await h.shot('diff');
+const row=t=>p.locator('#git .node',{hasText:t});await row('a.py').hover();await row('a.py').locator('text=Stage').click();ok('staged',await h.until(()=>g('diff --cached --name-only')==='a.py'));await h.until(async()=>/Commit 1/.test(await p.locator('#git').innerText()));
+await p.fill('#commit-msg','second');await p.click('#git .primary');ok('commits staged only',await h.until(()=>g('log -1 --format=%s')==='second')&&g('show --name-only --format=')==='a.py');await h.sleep(500);
+await h.dialog(0);await row('sp ace').hover();await row('sp ace').locator('text=Undo').click();ok('discard',await h.until(()=>fs.readFileSync(proj+'/sp ace.txt','utf8')==='hi\n'));await h.sleep(500);
+await p.click('#branch');await p.waitForSelector('#p-list li');await p.fill('#p-input','feature');await p.keyboard.press('Enter');ok('new branch',await h.until(()=>g('branch --show-current')==='feature'),await h.msg());await h.sleep(600);
+await p.click('#branch');await p.waitForSelector('#p-list li');await p.fill('#p-input','main');await p.keyboard.press('Enter');ok('switch back',await h.until(()=>g('branch --show-current')==='main'),await h.msg());
+});

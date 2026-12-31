@@ -66,19 +66,19 @@ const look = EditorView.theme({
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': { background: 'var(--sel)', color: 'var(--ink)' },
 });
 
-export function createEditor(parent, { onChange, onRun, onSave }) {
+export function createEditor(parent, { onChange, onRun, onSave, extra = () => [] }) {
   const view = new EditorView({ parent });
   const wrap = new Compartment();
   return {
     view,
-    state: (path, text) => EditorState.create({
+    state: (path, text, more = []) => EditorState.create({
       doc: text,
       extensions: [
         Prec.highest(keymap.of([
           { key: 'Mod-Enter', run: () => (onRun(), true) },
           { key: 'Mod-s', run: () => (onSave(), true), preventDefault: true },
         ])),
-        basicSetup, keymap.of([indentWithTab]),
+        extra(path), more, basicSetup, keymap.of([indentWithTab]),
         indentUnit.of(['py', 'java'].includes(ext(path)) ? '    ' : '  '), EditorState.tabSize.of(4),
         languages[ext(path)]?.() || [], look, colours,
         wrap.of(['md', 'txt', ''].includes(ext(path)) ? EditorView.lineWrapping : []),

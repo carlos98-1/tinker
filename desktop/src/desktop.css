@@ -1,0 +1,53 @@
+/* Tinker for Mac: additions to the web app's styles */
+#app.desk{position:fixed;inset:0;height:auto;display:grid;grid-template:minmax(0,1fr) 26px/var(--side,250px) 5px minmax(0,1fr);padding:0;user-select:none}
+.desk #side{position:static;visibility:visible;transform:none;width:auto;padding:0;grid-row:1}
+.desk #main{grid-column:3;grid-row:1}
+#side-split{cursor:col-resize}#side-split:hover{background:var(--line)}
+#views{display:flex;gap:2px;padding:8px 8px 4px}
+#views button{flex:1;border:0;background:none;border-radius:6px;padding:5px 0;color:var(--dim);font-weight:600;font-size:13px}
+#views button[aria-selected=true]{background:var(--sel);color:var(--ink)}
+#git-count{background:var(--go);color:var(--go-ink);border-radius:8px;padding:0 6px;font-size:11px}
+#side section{display:flex;flex-direction:column;flex:1;min-height:0}
+.desk .side-head{gap:5px;padding:6px 8px 6px 14px}.desk .side-head h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desk .side-head .small{padding:2px 8px;font-size:12px}
+.pad{padding:6px 10px}.grow{flex:1}
+.node{display:flex;align-items:center;border-radius:5px}
+.node:hover{background:color-mix(in srgb,var(--sel) 50%,transparent)}.node.on{background:var(--sel)}
+.node>button{border:0;background:none;padding:3px 6px;min-width:0}
+.node .open{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node .tw{display:inline-block;width:14px;color:var(--dim)}
+.node .act{color:var(--dim);font-size:11px;display:none}.node:hover .act,.node:focus-within .act{display:block}.node .act:hover{color:var(--ink);text-decoration:underline}
+.g-new{color:var(--str)}.g-changed,.g-renamed{color:var(--ty)}.g-deleted,.g-conflict{color:var(--err)}
+#side input[type=search],#side textarea{width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--sunk);color:var(--ink);font:13px var(--mono);user-select:text}
+#side textarea{resize:vertical;min-height:56px;font-family:inherit}
+.checks{font-size:12px;color:var(--dim);margin-top:6px;gap:14px}#q-count{font-size:12px;color:var(--dim);margin:6px 0 0}
+#hits{list-style:none;margin:0;padding:0 8px 8px;overflow:auto;flex:1}
+#hits .f{color:var(--dim);font-size:12px;padding:8px 6px 2px;overflow-wrap:anywhere}
+#hits button{display:block;width:100%;border:0;background:none;text-align:left;padding:2px 6px;border-radius:4px;font:12px/1.5 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hits button:hover{background:var(--sel)}#hits mark{background:color-mix(in srgb,var(--go) 45%,transparent);color:inherit}
+#git{overflow:auto;flex:1}#git h3{font-size:12px;color:var(--dim);margin:14px 0 4px;display:flex;align-items:center;justify-content:space-between}
+#git ul{list-style:none;margin:0;padding:0}#git .row{flex-wrap:wrap;margin-top:8px}#git p{color:var(--dim)}
+.primary{border:0;border-radius:6px;background:var(--go);color:var(--go-ink);font-weight:600;padding:5px 14px}.primary:disabled{opacity:.45;cursor:default}
+.desk #bar{padding:0 10px 0 0;height:42px;flex:none;background:var(--panel)}.desk .tab{height:36px}
+.tab.dirty .x{font-size:0}.tab.dirty .x::before{content:"●";font-size:11px}.tab.dirty .x:hover{font-size:16px}.tab.dirty .x:hover::before{content:""}
+#none{flex:1;display:grid;place-content:center;color:var(--dim)}kbd{border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:12px system-ui}
+#panel{height:var(--out,34%);flex:none;display:flex;flex-direction:column;min-height:0;background:var(--sunk)}
+.desk .out-head{padding:0 10px 5px;gap:6px}
+#term-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+#term-tabs>div{display:flex;border-radius:5px;color:var(--dim)}#term-tabs>.on{background:var(--sel);color:var(--ink)}
+#term-tabs button{border:0;background:none;padding:3px 8px;font-size:12px;white-space:nowrap}#term-tabs .x{padding-left:0}
+#dbg{display:flex;gap:4px;margin-left:8px}#dbg button{border:1px solid var(--go);background:none;border-radius:5px;font-size:12px;padding:2px 8px;white-space:nowrap}#dbg button:hover{background:var(--go);color:var(--go-ink)}
+#terms{flex:1;min-height:0;position:relative}#terms>div{position:absolute;inset:2px 6px 6px 12px}
+#foot{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 12px;font-size:12px;color:var(--dim);border-top:1px solid var(--line);min-width:0}
+#foot button{border:0;background:none;padding:0;color:inherit}#foot button:hover{color:var(--ink)}#msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#msg.bad{color:var(--err)}
+#welcome{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;z-index:3}
+#welcome>div{width:min(460px,80vw)}#welcome h1{font-size:30px;margin-bottom:18px}#welcome h2{margin:28px 0 6px;color:var(--dim)}
+#welcome .starts{justify-content:flex-start}#welcome ul{list-style:none;margin:0;padding:0;max-height:38vh;overflow:auto}
+#welcome li button{border:0;background:none;width:100%;text-align:left;padding:7px 8px;margin-left:-8px;border-radius:6px}#welcome li button:hover{background:var(--sel)}#welcome li span{color:var(--dim);margin-left:10px;font-size:13px}
+#palette{padding:8px;width:min(560px,80vw);margin-top:70px}#p-input{font-size:14px}#p-list{list-style:none;margin:6px 0 0;padding:0;max-height:50vh;overflow:auto}
+#p-list li{padding:5px 10px;border-radius:5px;display:flex;justify-content:space-between;gap:14px;cursor:pointer}#p-list li[aria-selected=true]{background:var(--sel)}#p-list span{color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ask-fields label{display:block;font-size:12px;color:var(--dim);margin-bottom:8px}
+.cm-bp{width:14px;cursor:pointer}.cm-bp .cm-gutterElement::after{content:"";display:block;width:9px;height:9px;border-radius:50%;margin:.38em auto 0}
+.cm-bp .cm-gutterElement:hover::after{background:color-mix(in srgb,var(--err) 40%,transparent)}.cm-bp .cm-gutterElement.on::after{background:var(--err)}
+.cm-stopped{background:color-mix(in srgb,var(--go) 30%,transparent)!important}
+.cm-changedLine,.cm-insertedLine{background:color-mix(in srgb,var(--str) 14%,transparent)!important}.cm-deletedChunk{background:color-mix(in srgb,var(--err) 12%,transparent)!important}

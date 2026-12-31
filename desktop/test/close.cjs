@@ -1,0 +1,3 @@
+const {go}=require('./lib.cjs'),fs=require('fs'),{execSync}=require('child_process');
+go('close',d=>fs.writeFileSync(d+'/a.py','1\n'),async h=>{const {p,ok,app,proj}=h;await h.file('a.py');await p.locator('.cm-content').click();await p.keyboard.type('9');await h.sleep(200);await h.dialog(1);await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());await h.sleep(600);ok('cancel keeps window',!p.isClosed());await h.dialog(0);await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close()).catch(()=>{});ok('save on close',await h.until(()=>/9/.test(fs.readFileSync(proj+'/a.py','utf8'))));ok('closed',await h.until(()=>p.isClosed()));
+});

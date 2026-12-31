@@ -1,0 +1,34 @@
+// Bundles desktop/src into desktop/app, which the installer copies into Tinker.app.
+import { build } from 'esbuild';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+process.chdir(import.meta.dirname);
+await rm('app', { recursive: true, force: true });
+await mkdir('app');
+const pkg = JSON.parse(await readFile('package.json'));
+await writeFile('app/package.json', JSON.stringify({ name: 'tinker', productName: pkg.productName, version: pkg.version, main: 'main.js' }, null, 2) + '\n');
+const common = { absWorkingDir: import.meta.dirname, bundle: true, minify: true, logLevel: 'warning' };
+await build({ ...common, minify: false, entryPoints: ['src/main.js', 'src/preload.js'], platform: 'node', format: 'cjs', external: ['electron', 'node-pty'], outdir: 'app' });
+await build({ ...common, entryPoints: ['src/renderer.js'], format: 'iife', target: 'chrome130', outdir: 'app' });
+await cp('src/index.html', 'app/index.html');
+await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css')].join('\n'));
+await cp('../static/icons/icon-512.png', 'app/icon.png');
+console.log('Built desktop/app');
+
+// Packs the app, with the Mac terminal component, for the installer on GitHub Pages.
+if (process.argv[2] === 'pack') {
+  const { execFileSync } = await import('node:child_process');
+  const { chmod } = await import('node:fs/promises');
+  const { createHash } = await import('node:crypto');
+  const pty = '../node_modules/node-pty', to = 'app/node_modules/node-pty';
+  for (const f of ['package.json', 'LICENSE', 'lib', 'prebuilds/darwin-arm64', 'prebuilds/darwin-x64']) await cp(`${pty}/${f}`, `${to}/${f}`, { recursive: true, filter: p => !/\.(map|test\.js)$/.test(p) });
+  for (const a of ['arm64', 'x64']) await chmod(`${to}/prebuilds/darwin-${a}/spawn-helper`, 0o755);
+  await cp('icon.icns', 'app/icon.icns');
+  const out = '../docs/desktop';
+  await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: true });
+  execFileSync('bash', ['-c', `tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C app -cf - . | gzip -n9 > ${out}/tinker-app.tar.gz`]);
+  const sum = createHash('sha256').update(await readFile(`${out}/tinker-app.tar.gz`)).digest('hex');
+  const { version, sums } = JSON.parse(await readFile('electron.json'));
+  const fill = { ELECTRON: version, APP_SUM: sum, ARM_SUM: sums.arm64, X64_SUM: sums.x64, VERSION: pkg.version };
+  await writeFile(`${out}/install.sh`, (await readFile('install.sh', 'utf8')).replace(/__([A-Z0-9_]+?)__/g, (_, k) => fill[k]));
+  console.log('Packed docs/desktop');
+}

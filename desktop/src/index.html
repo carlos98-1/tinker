@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:">
+<title>Tinker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="desk">
+  <aside id="side">
+    <nav id="views" role="tablist" aria-label="Sidebar"><button data-view="files" role="tab">Files</button><button data-view="search" role="tab">Search</button><button data-view="git" role="tab">Git <b id="git-count" hidden></b></button></nav>
+    <section id="v-files">
+      <div class="side-head"><h1 id="folder"></h1><button id="new-file" class="small">New file</button><button id="new-dir" class="small">Folder</button></div>
+      <ul id="files" role="tree" aria-label="Files"></ul>
+    </section>
+    <section id="v-search" hidden>
+      <div class="pad"><input id="q" type="search" placeholder="Search all files" aria-label="Search all files" spellcheck="false">
+      <div class="row checks"><label><input type="checkbox" id="q-case"> Match case</label><label><input type="checkbox" id="q-regex"> Pattern</label></div><p id="q-count" role="status"></p></div>
+      <ul id="hits"></ul>
+    </section>
+    <section id="v-git" hidden><div id="git" class="pad"></div></section>
+  </aside>
+  <div id="side-split" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"></div>
+  <main id="main">
+    <header id="bar"><div id="tabs" role="tablist" aria-label="Open files"></div>
+      <button id="debug" class="small" title="Debug this Python file (F5)" hidden>Debug</button>
+      <button id="run" title="Run this file (Cmd+R)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg><span>Run</span></button></header>
+    <div id="editor"></div>
+    <div id="none"><p>Open a file from the list, or press <kbd>Cmd</kbd> <kbd>P</kbd> to find one by name.</p></div>
+    <div id="split" role="separator" aria-orientation="horizontal" aria-label="Resize terminal"></div>
+    <section id="panel" aria-label="Terminal">
+      <div class="out-head"><div id="term-tabs" role="tablist" aria-label="Terminals"></div>
+        <div id="dbg" hidden><button data-d="c">Continue</button><button data-d="n">Next line</button><button data-d="s">Step in</button><button data-d="r">Step out</button><button data-d="v">Variables</button><button data-d="q">Stop</button></div>
+        <span class="grow"></span><button id="term-new" class="small">New terminal</button><button id="term-hide" class="small">Hide</button></div>
+      <div id="terms"></div>
+    </section>
+  </main>
+  <footer id="foot"><button id="branch" hidden></button><span id="msg" role="status"></span><span class="grow"></span><span id="where"></span><span id="lang"></span></footer>
+</div>
+<div id="welcome" hidden>
+  <div><h1>Tinker</h1>
+  <div class="starts"><button id="w-open">Open a folder</button><button id="w-new">New project</button></div>
+  <h2 id="w-title">Recent</h2><ul id="w-recent"></ul></div>
+</div>
+<dialog id="palette" aria-label="Find a file or command"><input id="p-input" type="text" spellcheck="false" aria-label="Find a file or command" aria-controls="p-list"><ul id="p-list" role="listbox"></ul></dialog>
+<dialog id="ask"><form method="dialog"><h2 id="ask-title"></h2><p id="ask-text"></p><div id="ask-fields"></div><p id="ask-error" role="alert"></p>
+  <div class="row end"><button type="button" id="ask-no" class="small">Cancel</button><button id="ask-yes" value="yes"></button></div></form></dialog>
+<script src="renderer.js"></script>
+</body>
+</html>

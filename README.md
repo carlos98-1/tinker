@@ -35,7 +35,17 @@ To publish on GitHub Pages, serve the `/docs` folder of the `main` branch.
 
 Each launch starts with a clean project. Earlier work is under **Past projects**. Reloading the page keeps the current project, and so does returning to the app on an iPhone within 15 minutes.
 
-## Limits
+## Tinker for Mac
+
+The Mac app adds real folders, a terminal, Git, search across files and Python debugging. It uses the Python, Java and Git installed on your Mac. To install or update it, quit Tinker, then paste this into Terminal:
+
+```bash
+curl -fsSL https://carlos98-1.github.io/tinker/desktop/install.sh | bash
+```
+
+The code is in `desktop/`, and `npm run build` packs it into `docs/desktop/`. `.github/workflows/mac.yml` installs and tests it on a Mac after each change. To remove the app, move Tinker to the Bin.
+
+## Limits of the web version
 
 - JavaScript files load each other with `require('./file.js')`, not `import`. There is no web page to draw on.
 - Python can't open windows (tkinter, pygame), start other programs, or see real folders.

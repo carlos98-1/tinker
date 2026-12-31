@@ -1,0 +1,8 @@
+{
+  "name": "tinker-desktop",
+  "productName": "Tinker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tinker for Mac: a code editor with real folders, a terminal, Git and debugging",
+  "scripts": { "build": "node build.mjs", "start": "electron app" }
+}
