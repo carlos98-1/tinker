@@ -1,5 +1,7 @@
 // Bundles desktop/src into desktop/app, which the installer copies into Tinker.app.
 import { build } from 'esbuild';
+import { unzipSync } from 'fflate';
+import { dirname } from 'node:path';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 process.chdir(import.meta.dirname);
 await rm('app', { recursive: true, force: true });
@@ -13,6 +15,11 @@ await cp('src/index.html', 'app/index.html');
 await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css'), await readFile('src/retro.css'), ...await Promise.all((await readdir('src/features')).filter(f => f.endsWith('.css')).sort().map(f => readFile('src/features/' + f)))].join('\n'));
 // Helpers that run in the person's own Java or Python.
 for (const d of ['java', 'python']) await cp('src/' + d, 'app/' + d, { recursive: true }).catch(e => { if (e.code !== 'ENOENT') throw e; });
+// Pyright checks Python as it is typed. Only the program and what it knows about Python's own library are kept.
+const pyright = '../node_modules/pyright', keep = ['LICENSE.txt', 'package.json', 'dist/pyright-internal.js', 'dist/pyright-langserver.js', 'dist/vendor.js', 'dist/typeshed-fallback/LICENSE', 'dist/typeshed-fallback/stdlib'];
+for (const f of keep) await cp(`${pyright}/${f}`, `app/pyright/${f}`, { recursive: true });
+// pandas doesn't describe its own types, and working them out takes pyright ten seconds. This is the official description, unchanged, from PyPI.
+for (const [name, data] of Object.entries(unzipSync(await readFile('vendor/pandas_stubs-3.1.2.261202-py3-none-any.whl')))) if (!name.endsWith('/') && !/RECORD$|WHEEL$/.test(name)) { const to = 'app/pyright/stubs/' + name; await mkdir(dirname(to), { recursive: true }); await writeFile(to, data); }
 await cp('title-icon.png', 'app/icon.png');
 console.log('Built desktop/app');
 

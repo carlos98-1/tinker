@@ -2,6 +2,7 @@
 //   api       functions the page can call and wait for     messages  one-way messages from the page
 //   menu      { Run: [[label, shortcut, command]] }         env()     extra variables for new terminals
 //   folder(root)  the open folder changed (null = closed)   quit()    the window closed: stop anything still running
+//   changed(path)  something in the folder changed on disk
 import check from './check.js';
 import jdebug from './jdebug.js';
 import data from './data.js';

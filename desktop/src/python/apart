@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs the person's Python from a neutral folder, so files in their project can't stand in for Python's own.
+cd /
+exec "$TINKER_PYTHON" "$@"

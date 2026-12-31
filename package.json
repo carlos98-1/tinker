@@ -22,6 +22,7 @@
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
     "@codemirror/merge": "^6.13.0",
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
@@ -34,7 +35,8 @@
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "node-pty": "^1.1.0",
-    "pyodide": "^314.0.8"
+    "pyodide": "^314.0.8",
+    "pyright": "^1.1.414"
   },
   "private": true
 }

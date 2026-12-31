@@ -1,0 +1,34 @@
+/* Problems, suggestions and explanations for Python and Java */
+:root{--warn:#a86400}:root[data-theme=dark]{--warn:#e5b04c}:root[data-theme=retro]{--warn:#c07000}
+.desk .cm-lintRange{background-image:none;padding-bottom:0;text-decoration:underline wavy 1px;text-decoration-skip-ink:none;text-underline-offset:3px}
+.desk .cm-lintRange-error{text-decoration-color:var(--err)}.desk .cm-lintRange-warning{text-decoration-color:var(--warn)}
+.desk .cm-lintRange-active{background:color-mix(in srgb,var(--err) 12%,transparent)}
+.desk .cm-lintPoint-error::after{border-bottom-color:var(--err)}.desk .cm-lintPoint-warning::after{border-bottom-color:var(--warn)}
+#main .cm-lineNumbers .line-error{color:var(--err);font-weight:700}#main .cm-lineNumbers .line-warning{color:var(--warn);font-weight:700}
+.cm-content.can-go{cursor:pointer}
+.cm-tooltip-lint{margin:0;padding:0;list-style:none;max-width:min(460px,70vw)}
+.desk .cm-diagnostic{padding:6px 10px;border-left:4px solid var(--err);font:13px/1.45 var(--ui,system-ui);white-space:normal}
+.desk .cm-diagnostic-warning{border-left-color:var(--warn)}
+.cm-diagnostic small{display:block;margin-top:3px;color:var(--dim);font-size:11px}
+.desk .cm-diagnosticAction{margin:6px 0 0;padding:3px 9px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;cursor:pointer;display:block}
+.about{padding:7px 10px;max-width:min(480px,70vw);white-space:pre-wrap;overflow-wrap:anywhere}
+.about code{display:block;font:12px/1.45 var(--mono);color:var(--ink)}.about p{margin:5px 0 0;font:12px/1.45 var(--ui,system-ui);color:var(--dim)}.about p:first-child{margin:0}
+.desk .cm-tooltip.cm-completionInfo{padding:0;max-width:380px}
+.desk .cm-tooltip.cm-tooltip-autocomplete{overflow:visible}.desk .cm-tooltip-section:not(:first-child){border-top:1px solid var(--line)}
+.desk .cm-tooltip-autocomplete .cm-completionDetail{margin-left:1.2em;font-style:normal;color:var(--dim)}
+.desk .cm-tooltip.cm-tooltip-autocomplete>ul{max-width:min(560px,60vw);font-family:var(--mono)}
+.desk .cm-tooltip.cm-tooltip-autocomplete>ul>li{overflow:hidden;text-overflow:ellipsis}
+#foot #problems{white-space:nowrap}#foot #problems.error{color:var(--err)}#foot #problems.warning{color:var(--warn)}
+#problem-list{position:fixed;z-index:4;width:min(560px,calc(100vw - 12px));max-height:40vh;overflow:auto;padding:5px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px #0003}
+#problem-list button{display:flex;gap:9px;align-items:baseline;width:100%;padding:5px 8px;border:0;border-radius:5px;background:none;color:inherit;font:13px/1.4 var(--ui,system-ui);text-align:left}
+#problem-list button:hover,#problem-list button:focus{background:var(--sel);outline:none}
+#problem-list i{flex:none;width:15px;height:15px;border-radius:50%;background:var(--err);color:var(--bg);font:700 10px/15px system-ui;text-align:center}
+#problem-list .warning i{background:var(--warn);border-radius:3px}
+#problem-list span{flex:1;overflow-wrap:anywhere}#problem-list em{flex:none;font-style:normal;font-size:12px;color:var(--dim)}#problem-list p{margin:0;padding:6px 8px;font-size:13px}
+[data-theme=retro] #problem-list{border-radius:0;border:1px solid #7f7c6e;background:#fff;padding:2px;box-shadow:3px 3px 5px #0004}
+[data-theme=retro] #problem-list button{border-radius:0;font-size:12px;padding:3px 7px}
+[data-theme=retro] #problem-list button:is(:hover,:focus){background:#316ac5;color:#fff}[data-theme=retro] #problem-list button:is(:hover,:focus) em{color:#fff}
+[data-theme=retro] .cm-tooltip{border-color:#000;background:#ffffe1;color:#000;box-shadow:2px 2px 3px #0004}
+[data-theme=retro] .cm-tooltip.cm-tooltip-autocomplete{background:#fff;border-color:#7f7c6e}
+[data-theme=retro] .cm-tooltip.cm-tooltip-autocomplete>ul>li[aria-selected]{background:#316ac5;color:#fff}[data-theme=retro] li[aria-selected] .cm-completionDetail{color:#dbe6ff}
+[data-theme=retro] .cm-diagnostic,[data-theme=retro] .about p{font-size:12px}[data-theme=retro] .cm-diagnosticAction{border:1px solid #003c74;border-radius:3px;background:linear-gradient(#fff,#f1efe6 80%,#d8d2bd)}
