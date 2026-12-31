@@ -5,6 +5,8 @@ import { indentWithTab, insertTab, indentLess, undo, redo } from '@codemirror/co
 import { HighlightStyle, syntaxHighlighting, indentUnit } from '@codemirror/language';
 import { openSearchPanel } from '@codemirror/search';
 import { python } from '@codemirror/lang-python';
+import { java } from '@codemirror/lang-java';
+import { snippetCompletion, completeAnyWord } from '@codemirror/autocomplete';
 import { javascript } from '@codemirror/lang-javascript';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
@@ -14,8 +16,20 @@ import { sql } from '@codemirror/lang-sql';
 import { tags as t } from '@lezer/highlight';
 
 export const ext = p => (p.match(/\.([^./]+)$/) || [, ''])[1].toLowerCase();
+// Java has no built-in suggestions, so offer words from the file plus a few shortcuts.
+const shortcuts = [
+  ['sout', 'System.out.println(${});', 'print a line'], ['fori', 'for (int ${i} = 0; ${i} < ${n}; ${i}++) {\n\t${}\n}', 'counting loop'],
+  ['main', 'public static void main(String[] args) {\n\t${}\n}', 'main method'], ['scanner', 'Scanner ${in} = new Scanner(System.in);', 'read input'],
+].map(([label, t, detail]) => snippetCompletion(t, { label, detail, type: 'snippet', boost: 9 }));
+const javaWords = 'String System Integer Double Boolean Character Math Scanner ArrayList List Map HashMap Set HashSet Arrays Collections Random StringBuilder Object Exception RuntimeException IllegalArgumentException Override public private protected static final class interface extends implements abstract return void boolean double float long char byte short switch case default break continue while else throw throws catch finally instanceof import package super this null true false enum record'
+  .split(' ').map(label => ({ label, type: /^[A-Z]/.test(label) ? 'class' : 'keyword' }));
+const javaLanguage = () => {
+  const j = java();
+  const known = c => { const w = c.matchBefore(/[A-Za-z_]\w*/); return w && w.text[0] !== '.' ? { from: w.from, options: [...shortcuts, ...javaWords], validFor: /^\w*$/ } : null; };
+  return [j, j.language.data.of({ autocomplete: known }), j.language.data.of({ autocomplete: completeAnyWord })];
+};
 const languages = {
-  py: python, js: javascript, mjs: javascript, jsx: () => javascript({ jsx: true }), ts: () => javascript({ typescript: true }),
+  java: javaLanguage, py: python, js: javascript, mjs: javascript, jsx: () => javascript({ jsx: true }), ts: () => javascript({ typescript: true }),
   tsx: () => javascript({ jsx: true, typescript: true }), html, htm: html, css, json, md: markdown, sql,
 };
 const colours = syntaxHighlighting(HighlightStyle.define([
@@ -65,7 +79,7 @@ export function createEditor(parent, { onChange, onRun, onSave }) {
           { key: 'Mod-s', run: () => (onSave(), true), preventDefault: true },
         ])),
         basicSetup, keymap.of([indentWithTab]),
-        indentUnit.of(ext(path) === 'py' ? '    ' : '  '), EditorState.tabSize.of(4),
+        indentUnit.of(['py', 'java'].includes(ext(path)) ? '    ' : '  '), EditorState.tabSize.of(4),
         languages[ext(path)]?.() || [], look, colours,
         wrap.of(['md', 'txt', ''].includes(ext(path)) ? EditorView.lineWrapping : []),
         EditorView.contentAttributes.of({ autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Code: ' + path }),

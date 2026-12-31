@@ -1,7 +1,7 @@
 // Two jobs: make the app work offline, and add the two headers that let a
 // running program pause and wait for input(). GitHub Pages can't set headers itself.
-const CACHE = 'tinker-3751389c8f';
-const ASSETS = ["./","app.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","js-worker.js","manifest.webmanifest","py-worker.js","pyodide/pyodide-lock.json","pyodide/pyodide.asm.mjs","pyodide/pyodide.asm.wasm","pyodide/python_stdlib.zip","style.css"];
+const CACHE = 'tinker-e004b9c1b4';
+const ASSETS = ["./","app.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","java-worker.js","java/LICENSE","java/THIRD-PARTY-NOTICES.md","java/compile-classlib-teavm.bin","java/compiler.wasm","java/compiler.wasm-deobfuscator.wasm","java/runtime-classlib-teavm.bin","js-worker.js","manifest.webmanifest","py-worker.js","pyodide/pyodide-lock.json","pyodide/pyodide.asm.mjs","pyodide/pyodide.asm.wasm","pyodide/python_stdlib.zip","style.css"];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -26,8 +26,8 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const key = e.request.mode === 'navigate' ? './' : e.request;
-    // The Python runtime is large and versioned with the cache, so never re-fetch it.
-    if (url.pathname.includes('/pyodide/')) {
+    // The Python and Java runtimes are large and versioned with the cache, so never re-fetch them.
+    if (/\/(pyodide|java)\//.test(url.pathname)) {
       const hit = await cache.match(key);
       if (hit) return isolate(hit);
     }

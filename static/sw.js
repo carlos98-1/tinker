@@ -26,8 +26,8 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const key = e.request.mode === 'navigate' ? './' : e.request;
-    // The Python runtime is large and versioned with the cache, so never re-fetch it.
-    if (url.pathname.includes('/pyodide/')) {
+    // The Python and Java runtimes are large and versioned with the cache, so never re-fetch them.
+    if (/\/(pyodide|java)\//.test(url.pathname)) {
       const hit = await cache.match(key);
       if (hit) return isolate(hit);
     }

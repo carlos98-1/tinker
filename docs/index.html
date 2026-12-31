@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Tinker</title>
-<meta name="description" content="A code editor that runs Python and JavaScript in the browser.">
+<meta name="description" content="A code editor that runs Python, Java and JavaScript in the browser.">
 <meta name="theme-color" content="#10201f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tinker">
@@ -28,6 +28,7 @@
     <div class="side-head"><h1>Files</h1><button id="new" class="small">New file</button></div>
     <ul id="files"></ul>
     <div class="side-foot">
+      <div class="row"><button id="fresh" class="small">New project</button><button id="past-open" class="small">Past projects</button></div>
       <div class="row"><button id="import" class="small">Import</button><button id="export" class="small">Export zip</button></div>
       <div class="row">
         <button id="smaller" class="small" aria-label="Smaller text">A−</button>
@@ -41,7 +42,10 @@
 
   <main id="main">
     <div id="editor"></div>
-    <div id="empty" hidden><p>No file open.</p><button id="empty-new" class="small">New file</button></div>
+    <div id="empty" hidden>
+      <h2>Start a file</h2>
+      <div class="starts"><button data-start="main.py">Python</button><button data-start="Main.java">Java</button><button data-start="main.js">JavaScript</button></div>
+    </div>
     <div id="keys" aria-label="Quick symbols"></div>
     <div id="split" role="separator" aria-orientation="horizontal" aria-label="Resize output" tabindex="0"></div>
     <section id="out" aria-label="Output">
@@ -53,6 +57,12 @@
   </main>
 </div>
 <input id="picker" type="file" multiple hidden>
+<dialog id="past" aria-labelledby="past-title">
+  <h2 id="past-title">Past projects</h2>
+  <p id="past-none">Nothing here yet. Your work moves here each time you start fresh.</p>
+  <ul id="past-list"></ul>
+  <div class="row end"><button id="past-close" class="small">Close</button></div>
+</dialog>
 <dialog id="ask"><form method="dialog">
   <h2 id="ask-title"></h2><p id="ask-text"></p>
   <input id="ask-input" type="text" aria-labelledby="ask-title" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">

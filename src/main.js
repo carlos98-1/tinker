@@ -1,6 +1,6 @@
 import { zipSync, unzipSync, strToU8 } from 'fflate';
 import { createEditor, ext } from './editor.js';
-import { loadFiles, saveFiles, prefs } from './store.js';
+import { listProjects, loadProject, saveProject, deleteProject, prefs } from './store.js';
 import { splitArgs } from './args.js';
 import { DATA_BYTES } from './bridge.js';
 
@@ -9,27 +9,33 @@ const root = document.documentElement;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const sort = a => [...a].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
 
-const STARTER = {
-  'main.py': `# Press Run, or Cmd+Enter.\nname = input("What's your name? ")\n\nfor i in range(1, 4):\n    print(f"{i}. Hello, {name}!")\n`,
-  'main.js': `// JavaScript runs here too. Open this file and press Run.\nconst scores = { Ana: 7, Ben: 9, Cleo: 8 };\n\nfor (const [name, score] of Object.entries(scores)) {\n  console.log(name.padEnd(6), "*".repeat(score));\n}\n`,
+const STARTS = {
+  'main.py': ['', 0],
+  'Main.java': ['public class Main {\n    public static void main(String[] args) {\n        \n    }\n}\n', 73],
+  'main.js': ['', 0],
 };
 
-/* ---------- files and saving ---------- */
+/* ---------- the project and saving ---------- */
+let project = null;                 // { id, args }
 let files = {}, tabs = [], active = null;
-const states = new Map();           // unsaved cursor and undo history per open file
-let dirty = {}, timer = 0;
+const states = new Map();           // cursor and undo history per open file
+let dirty = {}, metaDirty = false, timer = 0;
 
-function touch(path, value) { dirty[path] = value; clearTimeout(timer); timer = setTimeout(flush, 250); }
+function later() { clearTimeout(timer); timer = setTimeout(flush, 250); }
+function touch(path, value) { dirty[path] = value; metaDirty = true; later(); }
 async function flush() {
   clearTimeout(timer);
-  const batch = dirty; dirty = {};
-  if (!Object.keys(batch).length) return true;
+  if (!project || !metaDirty) return true;
+  const batch = dirty; dirty = {}; metaDirty = false;
+  const edited = Object.keys(batch).length > 0;
+  if (edited) project.updated = Date.now();
+  prefs.set('last', { id: project.id, at: Date.now() });
   try {
-    await saveFiles(batch);
+    await saveProject({ id: project.id, updated: project.updated, names: Object.keys(files), tabs: [...tabs], active, args: project.args }, batch);
     $('saved').textContent = 'Saved on this device'; $('saved').className = '';
     return true;
   } catch (e) {
-    dirty = { ...batch, ...dirty };
+    dirty = { ...batch, ...dirty }; metaDirty = true;
     $('saved').textContent = "Couldn't save. Export a zip to keep your work."; $('saved').className = 'bad';
     return false;
   }
@@ -56,6 +62,7 @@ function show(path) {
     if (!states.has(path)) states.set(path, editor.state(path, files[path]));
     editor.view.setState(states.get(path));
   }
+  if (path && ext(path) === 'java' && self.crossOriginIsolated) workerFor('java');
   $('editor').hidden = !path; $('empty').hidden = !!path;
   render();
 }
@@ -69,7 +76,7 @@ function closeTab(path) {
 const drawer = open => { document.body.classList.toggle('drawer', open); $('menu').setAttribute('aria-expanded', open); };
 
 function render() {
-  prefs.set('tabs', tabs); prefs.set('active', active);
+  metaDirty = true; later();
   const short = p => { const n = p.split('/').pop(); return tabs.filter(t => t.split('/').pop() === n).length > 1 ? p : n; };
   $('tabs').replaceChildren(...tabs.map(p => {
     const name = el('button', { className: 'name', textContent: short(p), title: p, onclick: () => show(p) });
@@ -97,7 +104,6 @@ function render() {
     }
   }
   $('files').replaceChildren(...items);
-  if (!running) $('run').disabled = false;
 }
 
 /* ---------- dialogs ---------- */
@@ -128,10 +134,57 @@ function badName(p, self) {
   if (Object.keys(files).some(f => f !== self && (f.startsWith(p + '/') || p.startsWith(f + '/')))) return 'A file and a folder can’t share the same name.';
   return '';
 }
+function addFile(p, text = '', cursor = 0) {
+  files[p] = text; touch(p, text); show(p); drawer(false);
+  editor.view.dispatch({ selection: { anchor: cursor } }); editor.view.focus();
+}
+const start = name => has(name) ? show(name) : addFile(name, ...STARTS[name]);
 async function create() {
-  const p = await ask({ title: 'New file', text: 'End the name with .py or .js to run it. Use a / for a folder.', value: 'untitled.py', yes: 'Create', check: badName });
+  const like = active && RUNNERS[ext(active)] ? ext(active) : 'py';
+  const p = await ask({ title: 'New file', text: 'End the name with .py, .java or .js to run it. Use a / for a folder.', value: (like === 'java' ? 'Untitled.' : 'untitled.') + like, yes: 'Create', check: badName });
   if (!p) return;
-  files[p] = ''; touch(p, ''); show(p); drawer(false); editor.view.focus();
+  const cls = p.match(/(?:^|\/)([A-Za-z_$][\w$]*)\.java$/)?.[1];
+  if (!cls) return addFile(p);
+  const head = `public class ${cls} {\n    `;
+  addFile(p, head + '\n}\n', head.length);
+}
+
+/* ---------- projects ---------- */
+async function openProject(id) {
+  if (running) stop();
+  if (!await flush() && !await ask({ title: 'Leave without saving?', text: "Your latest changes couldn't be saved.", yes: 'Leave', danger: true })) return;
+  const found = id && await loadProject(id).catch(() => null);
+  dirty = {}; metaDirty = false; states.clear(); active = null;
+  files = found?.files ?? {};
+  project = { id: found ? id : crypto.randomUUID(), updated: found?.meta.updated ?? Date.now(), args: found?.meta.args ?? '' };
+  sessionStorage.setItem('project', project.id);
+  $('args').value = project.args;
+  tabs = (found?.meta.tabs ?? []).filter(has);
+  const want = found?.meta.active;
+  clear(); $('status').textContent = '';
+  show(want && has(want) ? want : tabs[0] || sort(Object.keys(files))[0] || null);
+  drawer(false);
+}
+function when(t) {
+  const d = new Date(t), day = x => new Date(x).setHours(0, 0, 0, 0), ago = Math.round((day(Date.now()) - day(t)) / 864e5);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return (ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })) + ', ' + time;
+}
+async function past() {
+  await flush();
+  const list = (await listProjects().catch(() => [])).filter(p => p.id !== project.id);
+  $('past-none').hidden = list.length > 0;
+  $('past-list').replaceChildren(...list.map(p => {
+    const names = sort(p.names);
+    const text = names.slice(0, 4).join(', ') + (names.length > 4 ? ` and ${names.length - 4} more` : '');
+    const go = el('button', { className: 'open', type: 'button', onclick: () => { $('past').close(); openProject(p.id); } }, el('b', { textContent: text }), el('span', { textContent: when(p.updated) }));
+    const del = el('button', { className: 'small', type: 'button', textContent: 'Delete', onclick: async () => {
+      if (await ask({ title: 'Delete this project?', text: `${text}. You can't undo this.`, yes: 'Delete', danger: true })) { await deleteProject(p.id); past(); }
+    } });
+    del.setAttribute('aria-label', 'Delete project: ' + text);
+    return el('li', {}, go, del);
+  }));
+  if (!$('past').open) $('past').showModal();
 }
 async function rename(p) {
   const n = await ask({ title: 'Rename file', value: p, yes: 'Rename', check: v => badName(v, p) });
@@ -175,7 +228,7 @@ async function importFiles(list) {
   for (const p of blocked) { delete final[p]; skipped.push(p); }
   if (clash.length && !await ask({ title: `Replace ${clash.length === 1 ? clash[0] : clash.length + ' files'}?`, text: 'You already have ' + (clash.length === 1 ? 'a file with this name.' : 'files with these names: ' + clash.slice(0, 5).join(', ') + (clash.length > 5 ? '…' : '')), yes: 'Replace', danger: true })) return;
   for (const [p, t] of Object.entries(final)) setFile(p, t);
-  const first = Object.keys(final).find(p => /(^|\/)main\.(py|js)$/.test(p)) || Object.keys(final).find(p => /\.(py|js)$/.test(p)) || Object.keys(final)[0];
+  const first = Object.keys(final).find(p => /(^|\/)main\.(py|java|js)$/i.test(p)) || Object.keys(final).find(p => /\.(py|java|js)$/.test(p)) || Object.keys(final)[0];
   if (first) show(first); else render();
   drawer(false);
   const n = Object.keys(final).length;
@@ -212,10 +265,12 @@ function paint() {
 function fill(span, cls, text) {
   if (cls !== 'err') { span.textContent = text; return; }
   let last = 0;
-  for (const m of text.matchAll(/File "\/project\/([^"\n]+)", line (\d+)|(?<=^ {4}at )(.+?):(\d+)/gm)) {
-    const p = m[1] || m[3], line = +(m[2] || m[4]);
-    if (!has(p)) continue;
-    span.append(text.slice(last, m.index), el('button', { textContent: m[1] ? `File "${p}", line ${line}` : `${p}:${line}`, onclick: () => { show(p); editor.goTo(line); } }));
+  for (const m of text.matchAll(/File "\/project\/([^"\n]+)", line (\d+)|(?<=^ {4}at )([^(\n]+?):(\d+)|^([^\s:][^:\n]*\.java):(\d+)|(?<=\()([\w$]+\.java):(\d+)(?=\))/gm)) {
+    const line = +(m[2] || m[4] || m[6] || m[8]);
+    // Java's stack traces give only the file name, not its folder.
+    const p = m[7] ? Object.keys(files).find(f => f === m[7] || f.endsWith('/' + m[7])) : m[1] || m[3] || m[5];
+    if (!p || !has(p)) continue;
+    span.append(text.slice(last, m.index), el('button', { textContent: m[1] ? `File "${p}", line ${line}` : `${m[7] || p}:${line}`, onclick: () => { show(p); editor.goTo(line); } }));
     last = m.index + m[0].length;
   }
   span.append(text.slice(last));
@@ -223,18 +278,22 @@ function fill(span, cls, text) {
 function clear() { queue = []; size = 0; $('log').replaceChildren(); }
 
 /* ---------- running ---------- */
-let job = null, running = false, warm = null, clock = 0;
-
-function pythonWorker() {
-  if (warm) return warm;
-  const worker = new Worker('py-worker.js', { type: 'module' });
-  const w = warm = { worker, ready: false, handler: null, broken: null };
-  worker.onmessage = ({ data }) => {
+let job = null, running = false, clock = 0;
+// Python and Java take a moment to load, so their workers are kept for the next run.
+const RUNNERS = {
+  py: { name: 'Python', file: 'py-worker.js', keep: true }, java: { name: 'Java', file: 'java-worker.js', keep: true }, js: { name: 'JavaScript', file: 'js-worker.js' },
+};
+const kept = {};
+function workerFor(lang) {
+  if (kept[lang]) return kept[lang];
+  const r = RUNNERS[lang], w = { worker: new Worker(r.file, { type: r.keep ? 'module' : 'classic' }), ready: !r.keep, handler: null, broken: null };
+  if (r.keep) kept[lang] = w;
+  w.worker.onmessage = ({ data }) => {
     if (data.type === 'ready') w.ready = true;
     if (data.type === 'broken') w.broken = data.text;
     w.handler?.(data);
   };
-  worker.onerror = e => { e.preventDefault(); w.broken = e.message || 'It could not be loaded.'; w.handler?.({ type: 'broken', text: w.broken }); };
+  w.worker.onerror = e => { e.preventDefault(); w.broken = e.message || 'It could not be loaded.'; w.handler?.({ type: 'broken', text: w.broken }); };
   return w;
 }
 function sharedMemory() {
@@ -243,18 +302,15 @@ function sharedMemory() {
 }
 function run() {
   if (running) return;
-  const e = active && ext(active);
-  if (!active || !['py', 'js'].includes(e)) { note(active ? `Only .py and .js files can run. ${active} is not one of them.` : 'Open a .py or .js file first.'); return; }
+  const lang = active && ext(active);
+  if (!active || !RUNNERS[lang]) { note(active ? `Only .py, .java and .js files can run. ${active} is not one of them.` : 'Open a .py, .java or .js file first.'); return; }
   document.activeElement?.blur?.();
   flush(); clear();
   const shared = sharedMemory();
-  const python = e === 'py';
-  let w;
-  if (python) w = pythonWorker();
-  else { const worker = new Worker('js-worker.js'); w = { worker, ready: true }; worker.onmessage = ({ data }) => w.handler?.(data); worker.onerror = x => { x.preventDefault(); w.handler?.({ type: 'broken', text: x.message }); }; }
-  const mine = job = { w, shared, python, sent: { ...files }, start: performance.now() };
+  const w = workerFor(lang), name = RUNNERS[lang].name;
+  const mine = job = { w, lang, shared, sent: { ...files }, start: performance.now() };
   running = true; button();
-  $('status').textContent = python && !w.ready ? 'Starting Python…' : 'Running…';
+  $('status').textContent = !w.ready ? `Starting ${name}…` : 'Running…';
   w.handler = m => {
     if (job !== mine) return;
     if (m.type === 'out') { if (shared) unacked++; write(m.stream, m.text); }
@@ -264,7 +320,7 @@ function run() {
       clock = setInterval(() => { if (!mine.asking) $('status').textContent = `Running… ${Math.floor((performance.now() - mine.start) / 1000)}s`; }, 1000);
     }
     else if (m.type === 'ask') waitForInput(mine);
-    else if (m.type === 'broken') { write('err', `${python ? 'Python' : 'JavaScript'} could not start. ${m.text}\n`); if (python) { w.worker.terminate(); warm = null; } end('Failed'); }
+    else if (m.type === 'broken') { write('err', `${name} could not start. ${m.text}\n`); w.worker.terminate(); delete kept[lang]; end('Failed'); }
     else if (m.type === 'done') { bringBack(m, mine.sent); const s = ((performance.now() - mine.start) / 1000).toFixed(2); end(m.code ? `Ended with an error after ${s}s` : `Finished in ${s}s`); }
   };
   if (w.broken) return w.handler({ type: 'broken', text: w.broken });
@@ -279,20 +335,21 @@ function bringBack({ changed, missing }, sent) {
     setFile(p, t); done.push(p);
   }
   if (done.length) { render(); note(`Your program saved ${done.join(', ')}.`); }
-  const kept = missing.filter(has);
-  if (kept.length) note(`Your program deleted ${kept.join(', ')}. The editor kept ${kept.length === 1 ? 'its copy' : 'its copies'}.`);
+  const gone = missing.filter(has);
+  if (gone.length) note(`Your program deleted ${gone.join(', ')}. The editor kept ${gone.length === 1 ? 'its copy' : 'its copies'}.`);
 }
 function end(text) {
   clearInterval(clock);
-  if (job && !job.python) { const w = job.w.worker; setTimeout(() => w.terminate(), 0); }
+  if (job && !RUNNERS[job.lang].keep) { const w = job.w.worker; setTimeout(() => w.terminate(), 0); }
   paint(); job = null; running = false;
   $('stdin').hidden = true; document.body.classList.remove('asking');
   $('status').textContent = text; button();
 }
 function stop() {
   if (!job) return;
+  const { lang } = job;
   job.w.worker.terminate();
-  if (job.python) { warm = null; setTimeout(pythonWorker, 0); }
+  if (kept[lang]) { delete kept[lang]; setTimeout(() => workerFor(lang), 0); }
   end('Stopped');
 }
 function button() {
@@ -323,7 +380,11 @@ $('stdin-text').onkeydown = e => { if (e.ctrlKey && e.key === 'd') { e.preventDe
 /* ---------- controls ---------- */
 $('run').onclick = () => running ? stop() : run();
 $('clear').onclick = clear;
-$('new').onclick = $('empty-new').onclick = create;
+$('new').onclick = create;
+for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => start(b.dataset.start);
+$('fresh').onclick = () => openProject(null);
+$('past-open').onclick = past;
+$('past-close').onclick = () => $('past').close();
 $('import').onclick = () => $('picker').click();
 $('picker').onchange = e => { const l = [...e.target.files]; e.target.value = ''; importFiles(l); };
 $('export').onclick = exportZip;
@@ -331,15 +392,14 @@ $('menu').onclick = () => drawer(true);
 $('scrim').onclick = () => drawer(false);
 addEventListener('keydown', e => {
   if (e.key === 'Escape') drawer(false);
-  if ((e.metaKey || e.ctrlKey) && !e.defaultPrevented && !$('ask').open) {
+  if ((e.metaKey || e.ctrlKey) && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
     if (e.key === 's') { e.preventDefault(); flush(); }
     if (e.key === 'Enter') { e.preventDefault(); run(); }
   }
 });
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }, true);
 addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); importFiles([...e.dataTransfer.files]); } }, true);
-$('args').value = prefs.get('args', '');
-$('args').oninput = e => prefs.set('args', e.target.value);
+$('args').oninput = e => { project.args = e.target.value; metaDirty = true; later(); };
 $('args').onkeydown = e => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) run(); };
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -388,14 +448,15 @@ addEventListener('focusin', typing); addEventListener('focusout', () => setTimeo
 /* ---------- start ---------- */
 (async () => {
   theme(); textSize(); fit();
-  try {
-    files = await loadFiles();
-    navigator.storage?.persist?.();
-  } catch { $('saved').textContent = "This browser won't save files. Export a zip to keep your work."; $('saved').className = 'bad'; }
-  if (!prefs.get('started') && !Object.keys(files).length) { for (const [p, t] of Object.entries(STARTER)) { files[p] = t; touch(p, t); } tabs = Object.keys(STARTER); prefs.set('started', true); }
-  else tabs = prefs.get('tabs', []).filter(has);
-  const a = prefs.get('active');
-  show(a && has(a) ? a : tabs[0] || null);
+  // Every launch starts clean; the last project moves to Past projects. A reload is not a launch.
+  // iPhones quietly close apps in the background, so coming back within 15 minutes carries on.
+  const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  const last = prefs.get('last');
+  const resume = reloaded ? sessionStorage.getItem('project') : iphone && last && Date.now() - last.at < 15 * 60e3 ? last.id : null;
+  try { await listProjects(); navigator.storage?.persist?.(); }
+  catch { $('saved').textContent = "This browser won't save files. Export a zip to keep your work."; $('saved').className = 'bad'; }
+  await openProject(resume);
 
   if ('serviceWorker' in navigator) {
     // The first visit needs one reload before programs can pause for input().
@@ -404,5 +465,5 @@ addEventListener('focusin', typing); addEventListener('focusout', () => setTimeo
     await navigator.serviceWorker.register('sw.js').catch(() => {});
     if (navigator.serviceWorker.controller && again()) return;
   }
-  if (self.crossOriginIsolated) pythonWorker();
+  if (self.crossOriginIsolated) workerFor('py');
 })();
