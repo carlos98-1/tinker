@@ -234,7 +234,7 @@ const m = {
   get win() { return win; }, get root() { return root; }, get state() { return state; }, saveState, full, inside, readText, walk, tempDir, tools, app, shell, dialog,
   dir: __dirname,                                  // the built app, which holds java/ and python/
   send: (event, ...args) => win?.webContents.send(event, ...args),
-  quitForUpdate: () => { quitting = true; win?.close(); },
+  quitForUpdate: () => { unsaved = false; quitting = true; win?.close(); },
 };
 const parts = features.map(f => f(m));
 for (const f of parts) { Object.assign(api, f.api); Object.assign(messages, f.messages); }

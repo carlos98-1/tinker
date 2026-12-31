@@ -27,8 +27,14 @@ jobs:
           mkdir -p shots "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1 --ignore-scripts
           cd "$GITHUB_WORKSPACE"
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" EL=/Applications/Tinker.app/Contents/MacOS/Tinker SHOTS="$PWD/shots"
-          for t in files git debug close retro; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
+          for t in files git debug close retro robot; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
           ! grep -E 'FAIL|Error' log.txt
+      - name: Update the app from inside itself
+        run: |
+          bash desktop/test/update-fixture.sh "$RUNNER_TEMP/newer"
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules" EL=/Applications/Tinker.app/Contents/MacOS/Tinker SHOTS="$PWD/shots" UPDATE_FROM="$RUNNER_TEMP/newer"
+          node desktop/test/update.cjs 2>&1 | tee update.txt
+          ! grep -E 'FAIL|Error' update.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.os }}", path: shots }

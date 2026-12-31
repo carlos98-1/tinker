@@ -110,7 +110,7 @@
 [data-theme=retro] #foot :is(#where,#lang,#length,#eol,#enc):empty{display:none}
 [data-theme=retro] dialog{border:3px solid #0b52dc;background:var(--panel);padding:14px;box-shadow:3px 3px 8px #0006}
 [data-theme=retro] dialog::backdrop{background:#0002}
-[data-theme=retro] #ask-title{margin:-14px -14px 12px;padding:4px 8px;color:#fff;font:700 13px "Trebuchet MS",var(--ui);background:linear-gradient(#3d8dfa,#0554e4 30%,#0561f4 85%,#0340b8)}
+[data-theme=retro] :is(#ask-title,#up h2){margin:-14px -14px 12px;padding:4px 8px;color:#fff;font:700 13px "Trebuchet MS",var(--ui);background:linear-gradient(#3d8dfa,#0554e4 30%,#0561f4 85%,#0340b8)}
 [data-theme=retro] #palette{padding:6px}[data-theme=retro] #p-list{background:#fff;border:1px solid #7f9db9}
 [data-theme=retro] #p-list li{padding:3px 8px}[data-theme=retro] #p-list li[aria-selected=true]{background:#316ac5;color:#fff}[data-theme=retro] #p-list li[aria-selected=true] span{color:#fff}
 [data-theme=retro] #welcome{background:var(--panel);top:52px}
