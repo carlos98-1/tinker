@@ -8,6 +8,7 @@ import { createEditor, ext } from '../../src/editor.js';
 import { undo, redo } from '@codemirror/commands';
 import { indents } from './indents.js';
 import { TOOLS, icon } from './icons.js';
+import { mark, needsEnding } from '../../src/marks.js';
 import { breakpoints, linesOf, setStopped, toggleBreakpoint } from './breakpoints.js';
 import { canRun, command, debugCommand } from './runners.js';
 
@@ -22,15 +23,15 @@ const pref = (k, v) => { if (v === undefined) { try { return JSON.parse(localSto
 const base = p => p.split('/').pop(), dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
 
 /* ---------- questions ---------- */
-function ask({ title, text = '', fields, yes }) {
+function ask({ title, text = '', fields, yes, check = () => '' }) {
   const d = $('ask');
   $('ask-title').textContent = title; $('ask-text').textContent = text; $('ask-text').hidden = !text; $('ask-yes').textContent = yes; $('ask-error').textContent = '';
-  const inputs = fields.map(f => el('input', { type: 'text', value: f.value || '', spellcheck: false, aria: { label: f.label } }));
+  const inputs = fields.map(f => el('input', { type: 'text', value: f.value || '', placeholder: f.hint || '', spellcheck: false, aria: { label: f.label } }));
   $('ask-fields').replaceChildren(...inputs.map((x, i) => el('label', {}, fields[i].label, x)));
   d.returnValue = ''; d.showModal(); inputs[0].focus();
   const v = inputs[0].value, dot = v.lastIndexOf('.'), from = v.lastIndexOf('/') + 1; inputs[0].setSelectionRange(from, dot > from ? dot : v.length);
   return new Promise(ok => {
-    d.querySelector('form').onsubmit = e => { if (inputs.some(i => !i.value.trim())) { e.preventDefault(); $('ask-error').textContent = 'Fill this in first.'; } };
+    d.querySelector('form').onsubmit = e => { const problem = inputs.some(i => !i.value.trim()) ? 'Fill this in first.' : check(inputs[0].value.trim()); if (problem) { e.preventDefault(); $('ask-error').textContent = problem; inputs[0].focus(); } };
     $('ask-no').onclick = () => d.close('');
     d.onclose = () => ok(d.returnValue === 'yes' ? inputs.map(i => i.value.trim()) : null);
   });
@@ -153,7 +154,7 @@ function drawTree() {
     for (const { name, dir } of listing.get(d) || []) {
       const p = d ? d + '/' + name : name, openDir = expanded.has(p), kind = marks.get(p);
       const b = el('button', { className: 'open' + (kind ? ' g-' + kind : ''), title: p, onclick: () => { if (!dir) return open(p); openDir ? expanded.delete(p) : expanded.add(p); loadTree(); }, aria: dir ? { role: 'treeitem', expanded: openDir } : { role: 'treeitem' } },
-        el('span', { className: 'tw', textContent: dir ? (openDir ? '▾' : '▸') : '' }), name);
+        el('span', { className: 'tw', textContent: dir ? (openDir ? '▾' : '▸') : '' }), ...(dir ? [] : [mark(name)]), name);
       b.style.paddingLeft = 6 + depth * 13 + 'px'; b.dataset.path = p;
       const act = (t, f) => el('button', { className: 'act', textContent: t, onclick: attempt(f), aria: { label: `${t} ${p}` } });
       out.push(el('li', { className: 'node' + (p === sel ? ' on' : '') }, b, ...(dir ? [act('Add', () => newFile(p + '/'))] : []), act('Rename', () => rename(p)), act('Delete', () => remove(p, dir))));
@@ -165,7 +166,7 @@ function drawTree() {
   if (focus) [...$('files').querySelectorAll('.open')].find(b => b.dataset.path === focus)?.focus();
 }
 const newFile = attempt(async (at = active && !cur().diff && dirOf(cur().path) ? dirOf(cur().path) + '/' : '') => {
-  const r = await ask({ title: 'New file', text: 'Use a / to put it in a folder.', fields: [{ label: 'Name', value: at + 'untitled.py' }], yes: 'Create' });
+  const r = await ask({ title: 'New file', text: 'End the name with its language, such as .py or .java. Use a / to put it in a folder.', fields: [{ label: 'Name', value: at }], yes: 'Create', check: needsEnding });
   if (!r) return;
   await call('create', r[0], false);
   const cls = r[0].match(/(?:^|\/)([A-Za-z_$][\w$]*)\.java$/)?.[1];

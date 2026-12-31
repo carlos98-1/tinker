@@ -15,6 +15,7 @@
 .node:hover{background:color-mix(in srgb,var(--sel) 50%,transparent)}.node.on{background:var(--sel)}
 .node>button{border:0;background:none;padding:3px 6px;min-width:0}
 .node .open{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node .mark svg{stroke:none;width:16px;height:16px;margin-right:6px;vertical-align:-3px;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter}
 .node .tw{display:inline-block;width:14px;color:var(--dim)}
 .node .act{color:var(--dim);font-size:11px;display:none}.node:hover .act,.node:focus-within .act{display:block}.node .act:hover{color:var(--ink);text-decoration:underline}
 .g-new{color:var(--str)}.g-changed,.g-renamed{color:var(--ty)}.g-deleted,.g-conflict{color:var(--err)}

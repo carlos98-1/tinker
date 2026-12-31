@@ -54,7 +54,7 @@
 [data-theme=retro] .node:not(.on):hover{background:#e6edfb}
 [data-theme=retro] .node>button{padding-block:1px}
 [data-theme=retro] .node .tw{font:700 11px/11px var(--mono);width:11px;height:11px;margin-right:5px;text-align:center;vertical-align:-1px}
-[data-theme=retro] .node [aria-expanded] .tw{border:1px solid #808080;background:#fff;color:#000;font-size:0;line-height:9px;background:linear-gradient(#000,#000) center/5px 1px no-repeat,#fff}
+[data-theme=retro] .node [aria-expanded] .tw{vertical-align:middle;margin-top:-2px;border:1px solid #808080;background:#fff;color:#000;font-size:0;line-height:9px;background:linear-gradient(#000,#000) center/5px 1px no-repeat,#fff}
 [data-theme=retro] .node [aria-expanded=false] .tw{background:linear-gradient(#000,#000) center/5px 1px no-repeat,linear-gradient(#000,#000) center/1px 5px no-repeat,#fff}
 [data-theme=retro] .g-new{color:#1c7424}[data-theme=retro] .g-changed,[data-theme=retro] .g-renamed{color:#7a5200}
 [data-theme=retro] :is(.small,.primary,.starts button,#dbg button,#ask-yes,.cm-button){border:1px solid #003c74;border-radius:3px;background:linear-gradient(#fff,#f1efe6 80%,#d8d2bd);color:#000;font:12px var(--ui);padding:3px 9px}

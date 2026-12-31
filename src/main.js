@@ -1,5 +1,6 @@
 import { zipSync, unzipSync, strToU8 } from 'fflate';
 import { createEditor, ext } from './editor.js';
+import { mark, needsEnding } from './marks.js';
 import { listProjects, loadProject, saveProject, deleteProject, prefs } from './store.js';
 import { splitArgs } from './args.js';
 import { DATA_BYTES } from './bridge.js';
@@ -99,7 +100,7 @@ function render() {
     for (const p of dirs.get(d)) {
       const act = (label, fn) => { const b = el('button', { className: 'act', textContent: label, onclick: fn }); b.setAttribute('aria-label', `${label} ${p}`); return b; };
       items.push(el('li', { className: 'file' + (p === active ? ' on' : '') + (d ? ' sub' : '') },
-        el('button', { className: 'open', textContent: p.split('/').pop(), title: p, onclick: () => { show(p); drawer(false); } }),
+        el('button', { className: 'open', title: p, onclick: () => { show(p); drawer(false); } }, mark(p), p.split('/').pop()),
         act('Rename', () => rename(p)), act('Delete', () => remove(p))));
     }
   }
@@ -140,8 +141,7 @@ function addFile(p, text = '', cursor = 0) {
 }
 const start = name => has(name) ? show(name) : addFile(name, ...STARTS[name]);
 async function create() {
-  const like = active && RUNNERS[ext(active)] ? ext(active) : 'py';
-  const p = await ask({ title: 'New file', text: 'End the name with .py, .java or .js to run it. Use a / for a folder.', value: (like === 'java' ? 'Untitled.' : 'untitled.') + like, yes: 'Create', check: badName });
+  const p = await ask({ title: 'New file', text: 'End the name with .py, .java or .js to run it. Use a / for a folder.', value: '', yes: 'Create', check: p => badName(p) || needsEnding(p) });
   if (!p) return;
   const cls = p.match(/(?:^|\/)([A-Za-z_$][\w$]*)\.java$/)?.[1];
   if (!cls) return addFile(p);
