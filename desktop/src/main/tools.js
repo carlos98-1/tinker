@@ -21,7 +21,7 @@ export async function jdk() {
   const p = await onPath('javac', stub); if (p) tries.push(path.dirname(path.dirname(fs.realpathSync(p))));
   if (process.platform === 'darwin') tries.push((await run('/usr/libexec/java_home', [])).trim());
   tries.push('/opt/homebrew/opt/openjdk', '/usr/local/opt/openjdk');
-  return jdkHome = tries.find(d => d && fs.existsSync(d + '/bin/javac')) || null;
+  return jdkHome = tries.map(d => d?.replace(/\/+$/, '')).find(d => d && fs.existsSync(d + '/bin/javac')) || null;
 }
 export async function python() {
   const p = await onPath('python3', stub); if (p) return p;
