@@ -40,6 +40,9 @@ main() {
   codesign --force --deep --sign - "$new" 2>/dev/null || stop "your Mac could not sign the app."
   rm -rf "$app"
   ditto "$new" "$app"
+  # Make the Finder and the Dock notice a new icon.
+  touch "$app"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app" 2>/dev/null || true
   echo "Done. Tinker is in $dest."
   [ -n "${TINKER_NO_OPEN:-}" ] || open "$app"
 }

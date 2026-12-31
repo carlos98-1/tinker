@@ -11,7 +11,7 @@ await build({ ...common, minify: false, entryPoints: ['src/main.js', 'src/preloa
 await build({ ...common, entryPoints: ['src/renderer.js'], format: 'iife', target: 'chrome130', outdir: 'app' });
 await cp('src/index.html', 'app/index.html');
 await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css'), await readFile('src/retro.css')].join('\n'));
-await cp('../static/icons/icon-512.png', 'app/icon.png');
+await cp('title-icon.png', 'app/icon.png');
 console.log('Built desktop/app');
 
 // Packs the app, with the Mac terminal component, for the installer on GitHub Pages.
