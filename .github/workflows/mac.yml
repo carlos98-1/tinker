@@ -27,7 +27,8 @@ jobs:
           mkdir -p shots "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1 --ignore-scripts
           cd "$GITHUB_WORKSPACE"
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" EL=/Applications/Tinker.app/Contents/MacOS/Tinker SHOTS="$PWD/shots"
-          for t in files git debug close retro robot; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install matplotlib pandas && export VENV="$RUNNER_TEMP/py"
+          for t in files git debug close retro robot data charts; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
           ! grep -E 'FAIL|Error' log.txt
       - name: Update the app from inside itself
         run: |
