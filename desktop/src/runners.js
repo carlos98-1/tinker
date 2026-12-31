@@ -3,14 +3,20 @@ export const quote = s => /^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'",
 const noExt = p => p.replace(/\.[^./]+$/, '');
 const base = p => p.split('/').pop();
 
-function java(path, text, tmp) {
+// Works out a Java file's class name and the folder its package starts from, so classes in other files are found.
+export function javaPlan(path, text) {
   const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
   const pkg = (code.match(/^\s*package\s+([\w.]+)\s*;/) || [, ''])[1], folder = pkg.replaceAll('.', '/');
   const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
-  // The folder the package starts from, so classes in other files are found.
   const root = pkg && (dir === folder || dir.endsWith('/' + folder)) ? dir.slice(0, dir.length - folder.length).replace(/\/$/, '') : dir;
-  const out = quote(tmp);
-  return `javac -d ${out} -sourcepath ${quote(root || '.')} ${quote(path)} && java -cp ${out} ${(pkg ? pkg + '.' : '') + noExt(base(path))}`;
+  return { root, name: (pkg ? pkg + '.' : '') + noExt(base(path)), src: (pkg ? folder + '/' : '') + base(path) };
+}
+function java(path, text, tmp) {
+  const { root, name } = javaPlan(path, text), out = quote(tmp);
+  return `javac -d ${out} -sourcepath ${quote(root || '.')} ${quote(path)} && java -cp ${out} ${quote(name)}`;
+}
+export function javaDebugCommand(path, root, name, { javac, java, out, file }) {
+  return `${quote(javac)} -g -d ${quote(out)} -sourcepath ${quote(root || '.')} ${quote(path)} && ${quote(java)} ${quote('@' + file)} ${quote(name)}`;
 }
 const compile = cc => (p, _t, tmp) => `mkdir -p ${quote(tmp)} && ${cc} ${quote(p)} -o ${quote(tmp + '/' + noExt(base(p)))} && ${quote(tmp + '/' + noExt(base(p)))}`;
 const RUN = {
