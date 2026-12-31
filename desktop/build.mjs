@@ -31,6 +31,9 @@ if (process.argv[2] === 'pack') {
   const sum = createHash('sha256').update(await readFile(`${out}/tinker-app.tar.gz`)).digest('hex');
   const { version, sums } = JSON.parse(await readFile('electron.json'));
   const fill = { ELECTRON: version, APP_SUM: sum, ARM_SUM: sums.arm64, X64_SUM: sums.x64, VERSION: pkg.version };
-  await writeFile(`${out}/install.sh`, (await readFile('install.sh', 'utf8')).replace(/__([A-Z0-9_]+?)__/g, (_, k) => fill[k]));
+  const installer = (await readFile('install.sh', 'utf8')).replace(/__([A-Z0-9_]+?)__/g, (_, k) => fill[k]);
+  await writeFile(`${out}/install.sh`, installer);
+  // What an installed Tinker reads to see whether there is something newer.
+  await writeFile(`${out}/version.json`, JSON.stringify({ version: pkg.version, news: pkg.news, installer: createHash('sha256').update(installer).digest('hex') }, null, 2) + '\n');
   console.log('Packed docs/desktop');
 }

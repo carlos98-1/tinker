@@ -1,0 +1,5 @@
+#foot #update { background: #f59a1e; color: #1d2742; font-weight: 600; border: 0; border-radius: 4px; padding: 1px 10px; min-height: 0; }
+[data-theme=retro] #foot #update { border-radius: 0; font-weight: bold; }
+#up { width: min(460px, 92vw); padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); }
+#up h2 { margin: 0 0 8px; font-size: 17px; } #up ul { margin: 0 0 12px; padding-left: 20px; line-height: 1.55; } #up p.bad { color: var(--err); }
+#up code { display: block; margin: 8px 0 14px; padding: 8px; background: var(--sunk); user-select: all; font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }

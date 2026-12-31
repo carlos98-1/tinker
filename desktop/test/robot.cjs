@@ -1,0 +1,16 @@
+const {go}=require('./lib.cjs'),fs=require('fs');
+go('robot',d=>{fs.writeFileSync(d+'/good.py','import time\ntime.sleep(1.2)\nprint("fine")\n');fs.writeFileSync(d+'/bad.py','def f(d):\n    return d["x"]\n\nf({})\n');fs.writeFileSync(d+'/syn.py','x = 1\nif x\n  y\n');fs.writeFileSync(d+'/words.py','print("ValueError: only text")\nprint("Error handling done")\n');fs.mkdirSync(d+'/lib');fs.writeFileSync(d+'/lib/util.py','def go():\n    a = 1\n    return a / 0\n');fs.writeFileSync(d+'/app.py','from lib.util import go\ngo()\n');fs.writeFileSync(d+'/Main.java','class Main {\n  static int f(int[] a) { return a[5]; }\n  public static void main(String[] x) {\n    f(new int[2]);\n  }\n}\n');fs.writeFileSync(d+'/Bad.java','class Bad {\n  void f() {\n    int x = "a";\n  }\n}\n')},async h=>{const {p,ok}=h;
+const mood=()=>p.locator('#robot').getAttribute('class'),says=()=>p.locator('#robot .say').textContent();
+const run=async(f,want,t=20000)=>{await h.file(f);await h.sleep(150);await h.cmd('run');await h.until(async()=>await mood()==='running',4000);return h.until(async()=>await mood()===want,t)};
+ok('starts idle',await mood()==='idle');
+await h.file('good.py');await h.cmd('run');ok('thinks while running',await h.until(async()=>await mood()==='running',3000));await h.sleep(500);await h.shot('robot-running');ok('still running',await mood()==='running',await mood());
+ok('happy at the end',await h.until(async()=>await mood()==='happy'),await mood());await h.shot('robot-happy');ok('settles',await h.until(async()=>await mood()==='idle'));
+ok('worried after a crash',await run('bad.py','worried'),await h.term());ok('names it',await says()==='KeyError, line 2',await says());await h.sleep(700);await h.shot('robot-worried');
+await p.click('#robot');ok('click goes to the line',await h.until(async()=>/Line 2,|Ln : 2/.test(await p.locator('#where').innerText())),await p.locator('#where').innerText());
+ok('syntax error',await run('syn.py','worried')&&/SyntaxError, line 2/.test(await says()),await says());
+ok('error in another file',await run('app.py','worried')&&/ZeroDivisionError, line 3/.test(await says()),await says());await p.click('#robot');ok('opens that file',await h.until(async()=>/util/.test(await p.locator('.tab.on').innerText())));
+ok('words are not a crash',await run('words.py','happy'),[await mood(),await says()]);
+ok('java crash',await run('Main.java','worried',30000)&&/ArrayIndexOutOfBoundsException, line 2/.test(await says()),[await says(),await h.term()]);
+ok('java build error',await run('Bad.java','worried',30000)&&/compile, line 3/.test(await says()),[await says(),await h.term()]);
+await h.cmd('themeDark');await h.sleep(300);await h.shot('robot-dark');await h.cmd('robot');ok('can be hidden',!await p.locator('#robot').isVisible());
+});

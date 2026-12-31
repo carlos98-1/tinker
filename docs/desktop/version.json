@@ -1,0 +1,11 @@
+{
+  "version": "1.3.0",
+  "news": [
+    "Mistakes in Python and Java are underlined as you type, with better suggestions",
+    "A debugger for Java, with a panel showing your variables",
+    "CSV files open as tables, and Python charts open inside Tinker",
+    "A robot that watches your programs run",
+    "Updates install from inside Tinker"
+  ],
+  "installer": "c258ed2ad1220976ea1d8dc992d1162292ee83e23b5769d1545352dbb17c704f"
+}
