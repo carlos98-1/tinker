@@ -474,7 +474,7 @@ const ctx = {
   cur, stateOf, textOf, isDirty, open, openPane, show, drop, saveAll, inTerminal, newTerm, showTerm, drawTabs, beginDebug, endDebug, stopAt, clearStop, closeAllKeeping, go: id => go(id),
 };
 for (const f of features) { const p = f(ctx); parts.push(p); Object.assign(commands, p.commands); Object.assign(debuggers, p.debuggers); NAMES.push(...(p.names || [])); for (const n of p.needsFolder || []) needsFolder.add(n); }
-window.tinker.on('command', go);
+window.tinker.on('command', id => { go(id); });
 let changeTimer = 0;
 window.tinker.on('changed', () => { clearTimeout(changeTimer); changeTimer = setTimeout(() => { loadTree(); refreshGit(); refreshOpen(); }, 100); });
 $('run').onclick = () => go('run'); $('debug').onclick = () => go('debug'); $('new-file').onclick = () => newFile(''); $('branch').onclick = () => go('branches');
