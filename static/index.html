@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Tinker</title>
+<meta name="description" content="A code editor that runs Python and JavaScript in the browser.">
+<meta name="theme-color" content="#10201f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tinker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <button id="menu" class="icon" aria-label="Show files" aria-expanded="false" aria-controls="side">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg>
+    </button>
+    <div id="tabs" role="tablist" aria-label="Open files"></div>
+    <input id="args" type="text" placeholder="Arguments" aria-label="Program arguments" title="Extra words passed to your program, as in: python3 main.py these words" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+    <button id="run" title="Run (Cmd+Enter)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg><span>Run</span></button>
+  </header>
+
+  <aside id="side" aria-label="Files">
+    <div class="side-head"><h1>Files</h1><button id="new" class="small">New file</button></div>
+    <ul id="files"></ul>
+    <div class="side-foot">
+      <div class="row"><button id="import" class="small">Import</button><button id="export" class="small">Export zip</button></div>
+      <div class="row">
+        <button id="smaller" class="small" aria-label="Smaller text">A−</button>
+        <button id="bigger" class="small" aria-label="Bigger text">A+</button>
+        <button id="theme" class="small">Theme: auto</button>
+      </div>
+      <p id="saved" role="status">Saved on this device</p>
+    </div>
+  </aside>
+  <div id="scrim"></div>
+
+  <main id="main">
+    <div id="editor"></div>
+    <div id="empty" hidden><p>No file open.</p><button id="empty-new" class="small">New file</button></div>
+    <div id="keys" aria-label="Quick symbols"></div>
+    <div id="split" role="separator" aria-orientation="horizontal" aria-label="Resize output" tabindex="0"></div>
+    <section id="out" aria-label="Output">
+      <div class="out-head"><h2>Output</h2><span id="status" role="status"></span><button id="clear" class="small">Clear</button></div>
+      <div id="log" tabindex="0"></div>
+      <form id="stdin" hidden><label for="stdin-text">Your program is waiting for input</label>
+        <div><input id="stdin-text" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"><button>Send</button></div></form>
+    </section>
+  </main>
+</div>
+<input id="picker" type="file" multiple hidden>
+<dialog id="ask"><form method="dialog">
+  <h2 id="ask-title"></h2><p id="ask-text"></p>
+  <input id="ask-input" type="text" aria-labelledby="ask-title" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+  <p id="ask-error" role="alert"></p>
+  <div class="row end"><button type="button" id="ask-no" class="small">Cancel</button><button id="ask-yes" value="yes"></button></div>
+</form></dialog>
+<script src="app.js"></script>
+</body>
+</html>
