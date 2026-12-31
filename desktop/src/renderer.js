@@ -280,31 +280,36 @@ async function newTerm(name = 'Terminal') {
   const x = new Terminal({ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: size(), theme: colours(), scrollback: 5000, macOptionIsMeta: false }), fit = new FitAddon();
   x.loadAddon(fit); x.open(box); fit.fit();
   let id; try { id = await call('termOpen', x.cols, x.rows); } catch (e) { box.remove(); say('The terminal could not start. ' + e.message, true); return null; }
-  const t = { id, x, fit, box, name, tail: '' };
+  const t = { id, x, fit, box, name };
   terms.set(id, t);
   x.onData(d => send('termWrite', id, d)); x.onResize(({ cols, rows }) => send('termSize', id, cols, rows));
   for (const d of early.get(id) || []) feed(t, d); early.delete(id);
   showTerm(id); return t;
 }
 const early = new Map();
-function feed(t, d) {
-  t.last = Date.now(); t.x.write(d);
-  if (debugging?.id !== t.id) return;
-  t.tail = (t.tail + d.replace(/\x1b\[[0-9;?]*[A-Za-z]|\r/g, '')).slice(-6000);
-  // Python's debugger starts the program again when it ends. Leave instead.
-  if (/^(The program (finished|exited)|Post mortem debugger finished)/m.test(t.tail)) {
-    if (/\(Pdb\) $/.test(t.tail)) { t.tail = ''; send('termWrite', t.id, 'q\r'); }
-    return;
+function feed(t, d) { t.last = Date.now(); t.x.write(d, () => { if (debugging?.t === t) readDebugger(debugging); }); }
+// Reads the lines the terminal shows since the last stop, with wrapped lines joined up again.
+function readDebugger(s) {
+  const b = s.t.x.buffer.active, end = b.baseY + b.cursorY, lines = [];
+  for (let y = Math.max(0, s.mark.line); y <= end; y++) {
+    const l = b.getLine(y); if (!l) continue;
+    if (l.isWrapped && lines.length) lines.at(-1).text += l.translateToString(false); else lines.push({ y, text: l.translateToString(false) });
   }
+  for (const l of lines) l.text = l.text.trimEnd();
+  if (lines.at(-1)?.text !== '(Pdb)') return;        // still busy
+  // Python's debugger starts the program again when it ends. Leave instead.
+  if (lines.some(l => /^(The program (finished|exited)|Post mortem debugger finished)/.test(l.text))) { if (!s.leaving) { s.leaving = true; send('termWrite', s.t.id, 'q\r'); } return; }
   // It prints "> /path/file.py(12)name()" each time it stops.
-  const last = [...t.tail.matchAll(/^> (.+?)\((\d+)\)[^\n]*\n(?:->|\[EOF\])/gm)].at(-1);
-  if (last) { t.started = true; t.tail = t.tail.slice(last.index + last[0].length); stopAt(last[1], +last[2]); }
+  const at = lines.findLast(l => /^> .+\(\d+\)/.test(l.text)); if (!at) return;
+  const m = at.text.match(/^> (.+?)\((\d+)\)/);
+  s.started = true; s.mark.dispose(); s.mark = s.t.x.registerMarker(at.y + 1 - end);
+  stopAt(s, m[1], +m[2]);
 }
 window.tinker.on('term', (id, d) => { const t = terms.get(id); if (t) feed(t, d); else early.set(id, [...(early.get(id) || []), d]); });
 window.tinker.on('termExit', id => dropTerm(id));
 function dropTerm(id) {
   const t = terms.get(id); if (!t) return;
-  if (debugging?.id === id) endDebug();
+  if (debugging?.t === t) endDebug();
   t.x.dispose(); t.box.remove(); terms.delete(id);
   if (term === id) { term = null; const n = [...terms.keys()].at(-1); if (n) showTerm(n); else { $('panel').hidden = $('split').hidden = true; editor.view.focus(); } }
   drawTerms();
@@ -339,27 +344,25 @@ async function debug() {
   const points = tabs.filter(k => ext(k) === 'py' && !docs.get(k).diff).flatMap(k => linesOf(stateOf(k)).map(line => ({ path: k, line })));
   if (!points.length) say('No breakpoints, so it stops at the first line. Click beside a line number to add one.');
   const t = await inTerminal('Debug', debugCommand(d.path, points)); if (!t) return;
-  debugging = t; t.tail = ''; $('dbg').hidden = false;
+  // Each run gets its own record, so nothing left over from an earlier run can end this one.
+  const s = debugging = { t, started: false, leaving: false, mark: t.x.registerMarker(0), began: Date.now() };
+  $('dbg').hidden = false;
   // The debug bar goes away once the shell is back in charge. Give Python a moment to start before checking.
-  const began = Date.now();
   const watch = setInterval(async () => {
-    if (debugging !== t) return clearInterval(watch);
-    const busy = await call('termBusy', t.id);
-    if (busy) t.started = true; else if (debugging === t && (t.started || Date.now() - began > 2500)) endDebug();
+    if (debugging !== s) return clearInterval(watch);
+    const busy = await call('termBusy', t.id).catch(() => false);
+    if (busy) s.started = true; else if (debugging === s && (s.started || Date.now() - s.began > 5000)) endDebug();
   }, 400);
-  t.started = false;
 }
-async function stopAt(file, line) {
-  if (!debugging) return;
+async function stopAt(s, file, line) {
   const rel = file.startsWith(folder + '/') ? file.slice(folder.length + 1) : null;
   if (!rel) return;                      // inside Python's own code
-  const id = debugging.id;
-  await open(rel, line); if (debugging?.id !== id) return;
-  clearStop(); editor.view.dispatch({ effects: setStopped.of(line) }); terms.get(id)?.x.focus();
+  await open(rel, line); if (debugging !== s) return;
+  clearStop(); editor.view.dispatch({ effects: setStopped.of(line) }); s.t.x.focus();
 }
 function clearStop() { for (const k of tabs) { if (k === active) editor.view.dispatch({ effects: setStopped.of(0) }); else docs.get(k).state = docs.get(k).state.update({ effects: setStopped.of(0) }).state; } }
-function endDebug() { debugging = null; $('dbg').hidden = true; clearStop(); }
-function dbg(k) { if (debugging) { clearStopSoon(k); send('termWrite', debugging.id, (k === 'v' ? 'pp {k: v for k, v in locals().items() if not k.startswith("__")}' : k) + '\r'); } }
+function endDebug() { debugging?.mark.dispose(); debugging = null; $('dbg').hidden = true; clearStop(); }
+function dbg(k) { if (debugging) { clearStopSoon(k); send('termWrite', debugging.t.id, (k === 'v' ? 'pp {k: v for k, v in locals().items() if not k.startswith("__")}' : k) + '\r'); } }
 const clearStopSoon = k => { if ('cq'.includes(k)) clearStop(); };
 for (const b of $('dbg').children) b.onclick = () => dbg(b.dataset.d);
 
