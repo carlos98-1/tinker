@@ -1,4 +1,4 @@
-// Red dots in the gutter for the Python debugger, and the highlight on the line it stopped at.
+// Red dots in the gutter for the debuggers, and the highlight on the line it stopped at.
 import { StateField, StateEffect, RangeSet } from '@codemirror/state';
 import { Decoration, EditorView, GutterMarker, gutter } from '@codemirror/view';
 

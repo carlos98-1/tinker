@@ -1,0 +1,26 @@
+/* The terminal and, while debugging, the variables beside it */
+#beside{flex:1;min-height:0;display:flex}#beside #terms{min-width:0}
+#dbg button:disabled{opacity:.45;pointer-events:none}
+#vars{flex:none;width:clamp(230px,50%,640px);display:flex;border-left:1px solid var(--line);font-size:12px;min-height:0;container-type:inline-size;user-select:text}
+#vars[hidden]{display:none}
+.vp-main{flex:1;min-width:0;display:flex;flex-direction:column}.vp-side{flex:none;width:32%;max-width:190px;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.vp-cols{color:var(--dim);border-bottom:1px solid var(--line);padding:2px 8px;font-weight:600;position:relative;user-select:none;flex:none}
+.vp-cols .x{position:absolute;right:2px;top:0;border:0;background:none;color:var(--dim);padding:1px 7px;font-size:14px;line-height:1.2}.vp-cols .x:hover{color:var(--ink)}
+.vp-row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,2fr) minmax(0,5fr);gap:0 8px;padding-inline:8px}
+.vp-tree,.vp-stack{flex:1;min-height:0;overflow:auto;padding:2px 0 6px}
+.vp-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vp-tree .vp-row{line-height:1.6}.vp-tree .vp-row:hover{background:color-mix(in srgb,var(--sel) 50%,transparent)}
+.vp-name{padding-left:calc(var(--level,0)*12px)}.vp-name b{font:600 12px var(--mono)}.vp-name i,.vp-name .tw{display:inline-block;width:15px;padding:0;border:0;background:none;color:var(--dim);font-size:11px;text-align:left}
+.vp-type{color:var(--dim)}.vp-value{font:12px var(--mono);line-height:inherit}
+.vp-tree .changed,.vp-tree .changed:hover{background:color-mix(in srgb,var(--go) 24%,transparent)}.changed .vp-value{font-weight:700}
+.vp-note{margin:0;padding:4px 8px;color:var(--dim);flex:none}.vp-note:empty{display:none}.vp-note.bad{color:var(--err);font-weight:600;max-height:5em;overflow:auto;overflow-wrap:anywhere}
+.vp-none{margin:0;padding:4px 8px;color:var(--dim)}.vp-more{border:0;background:none;color:var(--link);padding:2px 8px 2px 23px;font-size:12px}.vp-more:hover{text-decoration:underline}
+.vp-stack button{display:block;width:100%;border:0;background:none;text-align:left;padding:2px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vp-stack button:hover{background:color-mix(in srgb,var(--sel) 50%,transparent)}.vp-stack button[aria-current=true]{background:var(--sel)}.vp-stack b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}.vp-stack span{color:var(--dim);font-size:11px}
+#vars.busy :is(.vp-tree,.vp-stack){opacity:.4;pointer-events:none}
+@container (max-width:420px){.vp-side{width:36%}.vp-tree .vp-type,.vp-main .vp-cols span:nth-child(2){display:none}.vp-row{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+[data-theme=retro] #vars{border:0;gap:4px;margin-right:4px}
+[data-theme=retro] :is(.vp-main,.vp-side){background:#fff;border:2px solid;border-color:#7f7c6e #fff #fff #7f7c6e}
+[data-theme=retro] .vp-cols{background:linear-gradient(#fff,#ece9d8);color:#000;border-bottom:1px solid var(--lo);font-weight:400}
+[data-theme=retro] .vp-stack button[aria-current=true]{background:#316ac5}[data-theme=retro] .vp-stack button[aria-current=true] :is(b,span){color:#fff}
+[data-theme=retro] :is(.vp-name b,.vp-value){font-size:13px}[data-theme=retro] .vp-tree .changed{background:#fff3a8}

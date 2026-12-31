@@ -1,0 +1,26 @@
+// The Java debugger: awkward folders, two programs with the same names, editing or closing things mid-session.
+const {go}=require('./lib.cjs'),fs=require('fs'),cp=require('child_process');
+delete process.env.JAVA_TOOL_OPTIONS;delete process.env._JAVA_OPTIONS;
+const own=fs.mkdtempSync(require('os').tmpdir()+'/tj-');process.env.TMPDIR=own;
+const left=()=>cp.execSync('ps -axo pid=,command=').toString().split('\n').filter(l=>/java/.test(l)&&(l.includes(own)||l.includes(own.split('/').pop())));
+const main=n=>`public class Main {\n    public static void main(String[] args) throws Exception {\n        int week = ${n};\n        for (int i = 0; i < 1000; i++) {\n            Helper.wait(i);\n        }\n    }\n}\n`;
+const help='public class Helper {\n    static void wait(int i) throws Exception {\n        Thread.sleep(50);\n    }\n}\n';
+go('jdebug2',d=>{for(const [f,n] of [["week 1's",1],['week2',2]]){fs.mkdirSync(d+'/'+f);fs.writeFileSync(`${d}/${f}/Main.java`,main(n));fs.writeFileSync(`${d}/${f}/Helper.java`,help)}},async h=>{const {p,ok}=h;
+const at=()=>p.locator('.cm-stopped').innerText({timeout:300}).catch(()=>''),stops=re=>h.until(async()=>re.test(await at())),bar=()=>p.locator('#dbg').isVisible(),gone=t=>h.until(async()=>!await bar(),t),key=k=>p.click(`[data-d=${k}]`);
+const val=n=>p.locator('.vp-tree .vp-row',{has:p.locator(`.vp-name b:text-is("${n}")`)}).first().locator('.vp-value').innerText({timeout:300}).catch(()=>null);
+const openFile=async(f,dir)=>{await h.cmd('quickOpen');await p.fill('#p-input',dir+'/'+f);await h.until(async()=>(await p.locator('#p-list li').first().innerText()).includes(dir));await p.keyboard.press('Enter');await h.until(async()=>(await p.locator('#title-text').innerText()).includes(dir+'/'+f))};
+const dot=async n=>{await h.cmd('goLine');await p.fill('#p-input',''+n);await p.keyboard.press('Enter');await h.cmd('breakpoint')};
+await openFile('Main.java','week2');await dot(5);await openFile('Main.java',"week 1's");await dot(3);await openFile('Helper.java',"week 1's");await dot(2);await openFile('Main.java',"week 1's");
+await h.cmd('debug');ok('folder with a space and a quote',await h.until(async()=>/int week = 1/.test(await at()),25000),[await at(),await h.term(),await h.msg()]);
+await key('c');ok('dot in another file',await stops(/Thread.sleep/),await at());ok('variable there',await h.until(async()=>await val('i')==='0'),await val('i'));await key('c');await h.until(async()=>await val('i')==='1');ok('changed',await p.locator('.vp-row.changed',{hasText:'i'}).count()===1);
+await dot(2);await key('c');await h.until(async()=>await p.locator('#vars.busy').count()===1);await dot(3);ok('a dot added while the program runs',await stops(/Thread.sleep/),await at());
+await key('v');ok('Variables hides the panel',!await p.locator('#vars').isVisible());await key('v');ok('and shows it',await p.locator('#vars').isVisible());
+await p.setViewportSize({width:700,height:440}).catch(()=>{});await h.sleep(300);await h.shot('jdebug-small');await p.setViewportSize({width:1280,height:820}).catch(()=>{});
+await p.locator('.cm-content').click();await p.keyboard.type('//');ok('says edits wait',/next time you press Debug/.test(await h.msg()),await h.msg());
+await key('q');ok('stop',await gone());await h.cmd('undo');
+await h.cmd('debug');await stops(/Thread.sleep|int week/);await p.locator('#term-tabs .x').first().click();ok('closing the terminal ends it',await gone()&&await h.until(async()=>!left().length,6000),left());
+await openFile('Main.java','week2');await h.cmd('debug');ok('the other program',await stops(/Helper.wait/)&&await val('week')==='2',[await at(),await val('week')]);
+await key('q');await gone();await h.until(async()=>/\$|#|%/.test((await h.term()).trimEnd().slice(-1)));await p.locator('#terms>div:not([hidden])').click();await p.keyboard.type('sleep 30\n');await h.sleep(500);
+await h.cmd('debug');ok('a busy Debug terminal is left alone',await stops(/Helper.wait/)&&/sleep/.test(await p.evaluate(()=>[...document.querySelectorAll('#terms .xterm-rows')].map(r=>r.textContent).join())),await h.term());
+await h.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close()).catch(()=>{});ok('closing the window ends it',await h.until(async()=>!left().length,6000),left());
+}).finally(()=>{const l=left();console.log(l.length?'jdebug2: FAIL processes left '+l:'jdebug2: ok   clean');fs.rmSync(own,{recursive:true,force:true})});

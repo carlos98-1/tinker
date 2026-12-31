@@ -37,7 +37,7 @@ Each launch starts with a clean project. Earlier work is under **Past projects**
 
 ## Tinker for Mac
 
-The Mac app adds real folders, a terminal, Git, search across files and Python debugging. It uses the Python, Java and Git installed on your Mac. To install or update it, quit Tinker, then paste this into Terminal:
+The Mac app adds real folders, a terminal, Git, search across files and Python and Java debugging. It uses the Python, Java and Git installed on your Mac. To install or update it, quit Tinker, then paste this into Terminal:
 
 ```bash
 curl -fsSL https://carlos98-1.github.io/tinker/desktop/install.sh | bash
