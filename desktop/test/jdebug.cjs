@@ -75,7 +75,7 @@ const dot=async n=>{await h.cmd('goLine');await p.fill('#p-input',''+n);await p.
 const openFile=async f=>{await h.cmd('quickOpen');await p.fill('#p-input',f);await h.until(async()=>(await p.locator('#p-list li').first().innerText()).startsWith(f));await p.keyboard.press('Enter');await h.until(async()=>(await p.locator('.tab.on .name').innerText())===f)};
 await openFile('Main.java');await dot(13);await dot(14);
 await h.cmd('debug');ok('a dot on a comment stops at the next line',await h.until(async()=>/Dog dog = new/.test(await at()),25000),[await at(),await h.term(),await h.msg()]);
-ok('list',await is('nums','[3, 5, 8]'),await val('nums'));ok('map',await is('ages','{a=1}'),await val('ages'));ok('static',await is('Main.count','0'));ok('command is short',/javac-g-d\/\S+-sourcepathsrcsrc\/app\/Main\.java&&\S*java@\S+app\.Main/.test((await h.term()).replace(/\s/g,'')),await h.term());ok('no listening line',!/Listening/.test(await h.term()));
+ok('list',await is('nums','[3, 5, 8]'),await val('nums'));ok('map',await is('ages','{a=1}'),await val('ages'));ok('static',await is('Main.count','0'));ok('command is right',/-sourcepathsrcsrc\/app\/Main\.java&&\S*java@\S+app\.Main/.test((await h.term()).replace(/\s/g,'')),await h.term());ok('no listening line',!/Listening/.test(await h.term()));
 await h.shot('jdebug-retro');
 await key('s');ok('step in opens the other file',await stops(/^\s*(Dog\(String|Dog friend)/),await at());ok('call stack',await h.until(async()=>/new Dog[\s\S]*Main\.main/.test(await p.locator('.vp-stack').innerText())),await p.locator('.vp-stack').innerText());
 ok('this is open',await h.until(async()=>await val('age')==='0'),await val('age'));

@@ -20,7 +20,7 @@ await p.locator('.cm-content').click();await p.keyboard.type('//');ok('says edit
 await key('q');ok('stop',await gone());await h.cmd('undo');
 await h.cmd('debug');await stops(/Thread.sleep|int week/);await p.locator('#term-tabs .x').first().click();ok('closing the terminal ends it',await gone()&&await h.until(async()=>!left().length,6000),left());
 await openFile('Main.java','week2');await h.cmd('debug');ok('the other program',await stops(/Helper.wait/)&&await val('week')==='2',[await at(),await val('week')]);
-await key('q');await gone();await h.until(async()=>/\$|#|%/.test((await h.term()).trimEnd().slice(-1)));await p.locator('#terms>div:not([hidden])').click();await p.keyboard.type('sleep 30\n');await h.sleep(500);
+await key('q');await gone();await h.until(async()=>!left().length);await h.until(async()=>/\$|#|%/.test((await h.term()).trimEnd().slice(-1)));await p.locator('#terms>div:not([hidden])').click();await p.keyboard.type('sleep 30\n');await h.sleep(500);
 await h.cmd('debug');ok('a busy Debug terminal is left alone',await stops(/Helper.wait/)&&/sleep/.test(await p.evaluate(()=>[...document.querySelectorAll('#terms .xterm-rows')].map(r=>r.textContent).join())),await h.term());
 await h.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close()).catch(()=>{});ok('closing the window ends it',await h.until(async()=>!left().length,6000),left());
 }).finally(()=>{const l=left();console.log(l.length?'jdebug2: FAIL processes left '+l:'jdebug2: ok   clean');fs.rmSync(own,{recursive:true,force:true})});

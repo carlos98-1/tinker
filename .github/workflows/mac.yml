@@ -31,6 +31,7 @@ jobs:
           for t in files git debug close retro robot data charts jdebug jdebug2 check check2; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
           ! grep -E 'FAIL|Error' log.txt
       - name: Update the app from inside itself
+        if: always()
         run: |
           bash desktop/test/update-fixture.sh "$RUNNER_TEMP/newer"
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" EL=/Applications/Tinker.app/Contents/MacOS/Tinker SHOTS="$PWD/shots" UPDATE_FROM="$RUNNER_TEMP/newer"

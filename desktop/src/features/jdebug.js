@@ -62,10 +62,16 @@ export default ctx => {
   }
   // Called when the debug bar goes away, for whatever reason.
   function end() { const was = s; s = null; if (!was) return; clearTimeout(was.timer); buttons(false); panel.node.hidden = true; panel.clear(); send('jdebugEnd', was.id); }
+  // Once the terminal has been free, even for a moment, whatever runs there next is not ours to stop.
+  async function tidy(t) {
+    const until = Date.now() + 1000;
+    while (Date.now() < until) { if (!ctx.terms.has(t.id) || !await busy(t)) return; await wait(50); }
+    if (!s && !ctx.debugging) send('termWrite', t.id, '\x03');
+  }
   function ended(mine) {
     if (ctx.debugging === mine) ctx.endDebug(); else if (s === mine) s = null;
     // Stop normally ends the program at once. If it is still there, do what Ctrl+C does.
-    if (mine.stopping && mine.t) setTimeout(async () => { if (!s && !ctx.debugging && ctx.terms.has(mine.t.id) && await busy(mine.t)) send('termWrite', mine.t.id, '\x03'); }, 1000);
+    if (mine.stopping && mine.t) tidy(mine.t);
   }
   function stopped(e) {
     s.stopped = true; clearTimeout(s.timer); buttons(false); s.frames = e.frames;
