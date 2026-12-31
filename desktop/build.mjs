@@ -7,7 +7,7 @@ await mkdir('app');
 const pkg = JSON.parse(await readFile('package.json'));
 await writeFile('app/package.json', JSON.stringify({ name: 'tinker', productName: pkg.productName, version: pkg.version, main: 'main.js' }, null, 2) + '\n');
 const common = { absWorkingDir: import.meta.dirname, bundle: true, minify: true, logLevel: 'warning' };
-await build({ ...common, minify: false, entryPoints: ['src/main.js', 'src/preload.js'], platform: 'node', format: 'cjs', external: ['electron', 'node-pty'], outdir: 'app' });
+await build({ ...common, minify: false, entryPoints: ['src/main.js', 'src/preload.js', 'src/main/table-worker.js'], platform: 'node', format: 'cjs', external: ['electron', 'node-pty'], outdir: 'app' });
 await build({ ...common, entryPoints: ['src/renderer.js'], format: 'iife', target: 'chrome130', outdir: 'app' });
 await cp('src/index.html', 'app/index.html');
 await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css'), await readFile('src/retro.css'), ...await Promise.all((await readdir('src/features')).filter(f => f.endsWith('.css')).sort().map(f => readFile('src/features/' + f)))].join('\n'));

@@ -64,7 +64,9 @@ function show(key) {
   $('editor').hidden = !key || !!pane; $('none').hidden = !!key; $('pane').hidden = !pane; $('pane').replaceChildren(...(pane ? [pane] : []));
   drawTabs(); drawTree(); place(); emit('show', key);
 }
-const open = attempt(async (path, line) => {
+const opener = (path, line) => parts.map(f => f.opens?.(path, line)).find(Boolean);
+const open = attempt(async (path, line) => {      // line 0 = as text, at the top
+  const own = !docs.has(path) && opener(path, line); if (own) return await own();
   if (!docs.has(path)) {
     const { text, mtime } = await call('read', path);
     if (!docs.has(path)) docs.set(path, { path, saved: text.replace(/\r\n?/g, '\n'), crlf: text.includes('\r\n'), mtime, dirty: false, state: editor.state(path, text) });
@@ -81,6 +83,7 @@ const openDiff = attempt(async (path, staged) => {
   show(key);
 });
 // A tab that shows something other than text. `key` must not look like a path: use "data:people.csv", for example.
+// A key that starts with "file:" stands for that file, so its tab comes back when the folder is opened again.
 function openPane(key, path, label, node, onclose) {
   docs.set(key, { path, label, diff: true, pane: node, onclose });
   if (!tabs.includes(key)) tabs.push(key);
@@ -123,14 +126,14 @@ function drawTabs() {
   }));
   $('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   const e = active ? ext(cur().path) : '';
-  $('run').disabled = !canRun(e) || cur()?.diff; $('run').style.opacity = $('run').disabled ? .45 : 1;
+  $('run').disabled = !toRun() || !canRun(ext(toRun().path)) || !!toRun().diff; $('run').style.opacity = $('run').disabled ? .45 : 1;
   $('debug').hidden = !(e === 'py' || debuggers[e]) || !!cur()?.diff; $('debug').title = 'Debug this file (F5)';
   $('lang').textContent = { py: 'Python', java: 'Java', js: 'JavaScript', ts: 'TypeScript', html: 'HTML', css: 'CSS', md: 'Markdown', json: 'JSON', xml: 'XML', sql: 'SQL', c: 'C', cpp: 'C++', sh: 'Shell' }[e] || e.toUpperCase();
   for (const [id, off] of [['save', !active || !isDirty(active)], ['saveAll', !tabs.some(isDirty)], ['closeTab', !active], ['find', !active], ['undo', !active || !!cur().diff], ['redo', !active || !!cur().diff], ['cut', !active || !!cur().diff], ['paste', !active || !!cur().diff], ['copy', !active]]) { const b = $('tools').querySelector(`[data-tool=${id}]`); if (b) b.disabled = off; }
   $('eol').textContent = active && !cur().diff ? (cur().crlf ? 'Dos\\Windows' : 'Unix') : ''; $('enc').textContent = active && !cur().pane ? 'UTF-8' : '';
   $('title-text').textContent = !folder ? 'Tinker' : retro() ? `${folder}${active ? '/' + cur().path : ''} - Tinker` : base(folder);
   send('unsaved', tabs.some(isDirty));
-  if (folder) pref('tabs:' + folder, { tabs: tabs.filter(k => !docs.get(k).diff), active: cur()?.diff ? null : active });
+  if (folder) { const file = k => docs.get(k)?.diff && !k.startsWith('file:') ? null : docs.get(k)?.path; pref('tabs:' + folder, { tabs: tabs.map(file).filter(Boolean), active: active && file(active) }); }
 }
 // Pick up edits made by other apps, Git or your own programs.
 const refreshOpen = async () => {
@@ -190,7 +193,7 @@ async function rename(p) {
   if (active) docs.get(active).state = editor.view.state;
   for (const k of [...tabs]) { const n = moved(k); if (n !== k) { const d = docs.get(k), text = d.state.doc.toString(); docs.delete(k); d.path = n; d.state = editor.state(n, text); docs.set(n, d); } }
   tabs = tabs.map(moved); expanded = new Set([...expanded].map(moved));
-  const a = active && moved(active); active = null; show(a); loadTree();
+  const a = active && moved(active); active = null; show(a); loadTree(); emit('renamed', moved);
 }
 async function remove(p, dir) {
   if (!await call('confirm', `Move ${base(p)} to the Bin?`, dir ? 'Everything in this folder goes with it.' : '', 'Move to Bin', true)) return;
@@ -350,12 +353,14 @@ async function inTerminal(name, line) {
   $('panel').hidden = $('split').hidden = false; showTerm(t.id);
   send('termWrite', t.id, line + '\r'); return t;
 }
+// With a chart or a table showing, Run means the program that ran last.
+let lastRun = null; const toRun = () => cur()?.pane ? docs.get(lastRun) : cur();
 async function run() {
-  const d = cur(); if (!d || d.diff) return say('Open a file to run first.', true);
+  const d = toRun(); if (!d || d.diff) return say('Open a file to run first.', true);
   if (!canRun(ext(d.path))) return say(`Tinker doesn't know how to run .${ext(d.path)} files. You can still use the terminal.`, true);
   if (!await saveAll()) return;
-  const t = await inTerminal('Run', command(ext(d.path), d.path, textOf(active), await call('tempDir')));
-  if (t) emit('run', t, d.path);
+  const t = await inTerminal('Run', command(ext(d.path), d.path, textOf(d.path), await call('tempDir')));
+  lastRun = d.path; if (t) emit('run', t, d.path);
 }
 
 /* ---------- debugging ---------- */
@@ -428,8 +433,8 @@ const openFolder = attempt(async path => {
   emit('folder', r.root); $('folder').textContent = r.name; $('folder').title = r.root; $('welcome').hidden = true;
   const was = pref('tabs:' + folder);
   view('files'); show(null); await loadTree(); refreshGit();
-  for (const p of was?.tabs || []) { if (await call('read', p).then(() => true, () => false)) await open(p); }
-  if (was?.active && docs.has(was.active)) show(was.active);
+  for (const p of was?.tabs || []) { if (await call(opener(p) ? 'exists' : 'read', p).catch(() => false)) await open(p); }
+  if (tabs.some(k => docs.get(k).path === was?.active)) await open(was.active);
 });
 async function closeAllKeeping() {      // asks about unsaved files, without forgetting which tabs were open
   for (const k of tabs) if (isDirty(k)) { const c = await call('unsavedChoice', base(docs.get(k).path)); if (c === 1 || c === 0 && !await save(k)) return false; }
@@ -449,7 +454,7 @@ const commands = {
   newFile: () => newFile(), newProject: attempt(async () => openFolder(await call('newFolder'))), openFolder: attempt(async () => openFolder(await call('pickFolder'))),
   async closeFolder() { if (!await closeAllKeeping()) return; for (const t of terms.values()) send('termClose', t.id); docs.clear(); tabs = []; active = null; folder = null; await call('closeFolder'); show(null); welcome(); },
   save: () => save(), saveAll, closeTab: () => active ? closeTab() : undefined,
-  find: () => { if (active && !cur().pane) openSearchPanel(editor.view); }, search: () => { view('search'); $('q').focus(); $('q').select(); }, files: () => view('files'), git: () => { view('git'); refreshGit(); },
+  find: () => { if (active && !cur().pane) openSearchPanel(editor.view); else cur()?.pane.querySelector('[data-find]')?.focus(); }, search: () => { view('search'); $('q').focus(); $('q').select(); }, files: () => view('files'), git: () => { view('git'); refreshGit(); },
   quickOpen: attempt(async () => { const f = await call('walk'); pick('Go to a file', f.map(p => ({ label: p, short: base(p), note: dirOf(p), run: () => open(p) }))); }),
   goLine: () => { if (active && !cur().pane) pick('Type a line number', [], t => /^\d+$/.test(t) && { label: `Go to line ${t}`, run: () => editor.goTo(+t) }); },
   palette: () => pick('Type a command', NAMES.map(([label, id, note]) => ({ label, note, run: () => go(id) }))),
@@ -462,7 +467,7 @@ const commands = {
 const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '⇧⌘N'], ['Open Folder', 'openFolder', '⌘O'], ['Close Folder', 'closeFolder'], ['Save', 'save', '⌘S'], ['Save All', 'saveAll', '⌥⌘S'], ['Run File', 'run', '⌘R'], ['Debug File', 'debug', 'F5'], ['Toggle Breakpoint', 'breakpoint', 'F9'],
   ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
 function go(id) { if (!Object.hasOwn(commands, id)) return; if (needsFolder.has(id) && !folder) return say('Open a folder first.', true); if ($('ask').open && id !== 'saveBeforeClose') return; if ($('palette').open) $('palette').close(); return commands[id](); }
-// Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), folder(root), run(terminal, path), theme().
+// Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), renamed(newPathFor), folder(root), run(terminal, path), theme().
 const ctx = {
   $, el, call, send, say, attempt, pref, base, dirOf, ext, ask, css, retro, dark, editor, docs, terms, emit, on: window.tinker.on,
   get active() { return active; }, get folder() { return folder; }, get tabs() { return tabs; }, get debugging() { return debugging; },

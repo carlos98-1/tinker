@@ -101,6 +101,7 @@ const api = {
   },
   walk: () => walk(),
   read: readText,
+  exists: rel => fsp.stat(inside(rel)).then(s => s.isFile(), () => false),
   // Refuses to overwrite a file that changed on disk since it was opened.
   async write(rel, text, mtime) {
     const p = inside(rel);
