@@ -1,6 +1,6 @@
 // Bundles desktop/src into desktop/app, which the installer copies into Tinker.app.
 import { build } from 'esbuild';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 process.chdir(import.meta.dirname);
 await rm('app', { recursive: true, force: true });
 await mkdir('app');
@@ -10,7 +10,9 @@ const common = { absWorkingDir: import.meta.dirname, bundle: true, minify: true,
 await build({ ...common, minify: false, entryPoints: ['src/main.js', 'src/preload.js'], platform: 'node', format: 'cjs', external: ['electron', 'node-pty'], outdir: 'app' });
 await build({ ...common, entryPoints: ['src/renderer.js'], format: 'iife', target: 'chrome130', outdir: 'app' });
 await cp('src/index.html', 'app/index.html');
-await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css'), await readFile('src/retro.css')].join('\n'));
+await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css'), await readFile('src/retro.css'), ...await Promise.all((await readdir('src/features')).filter(f => f.endsWith('.css')).sort().map(f => readFile('src/features/' + f)))].join('\n'));
+// Helpers that run in the person's own Java or Python.
+for (const d of ['java', 'python']) await cp('src/' + d, 'app/' + d, { recursive: true }).catch(e => { if (e.code !== 'ENOENT') throw e; });
 await cp('title-icon.png', 'app/icon.png');
 console.log('Built desktop/app');
 

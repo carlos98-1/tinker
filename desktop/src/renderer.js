@@ -11,6 +11,7 @@ import { TOOLS, icon } from './icons.js';
 import { mark, needsEnding } from '../../src/marks.js';
 import { breakpoints, linesOf, setStopped, toggleBreakpoint } from './breakpoints.js';
 import { canRun, command, debugCommand } from './runners.js';
+import features from './features/index.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const { aria, ...p } = props, e = Object.assign(document.createElement(tag), p); for (const k in aria) e.setAttribute(k === 'role' ? k : 'aria-' + k, aria[k]); e.append(...kids); return e; };
@@ -44,23 +45,24 @@ let tabs = [], active = null, folder = null, status = null;
 const cur = () => docs.get(active);
 const stateOf = k => k === active ? editor.view.state : docs.get(k).state;
 const textOf = k => stateOf(k).doc.toString();
+const parts = [], emit = (event, ...a) => { for (const f of parts) try { f.on?.[event]?.(...a); } catch (e) { console.error(e); } };
 const isDirty = k => { const d = docs.get(k); return !d.diff && d.dirty; };
 
 const editor = createEditor($('editor'), {
   onChange: text => { const d = cur(); if (!d || d.diff) return; const was = d.dirty; d.dirty = text !== d.saved; if (was !== d.dirty) drawTabs(); },
   onRun: () => commands.run(), onSave: () => commands.save(),
-  extra: () => [breakpoints, indents, EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) place(); })],
+  extra: path => [breakpoints, indents, ...parts.map(f => f.extensions?.(path) || []), EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) place(); })],
 });
 function place() { const s = editor.view.state, h = s.selection.main.head, l = s.doc.lineAt(h); const sel = s.selection.ranges.reduce((n, r) => n + r.to - r.from, 0);
-  $('where').textContent = !active ? '' : retro() ? `Ln : ${l.number}   Col : ${h - l.from + 1}   Sel : ${sel}` : `Line ${l.number}, column ${h - l.from + 1}`;
-  $('length').textContent = active ? `length : ${s.doc.length}   lines : ${s.doc.lines}` : ''; }
+  $('where').textContent = !active || cur().pane ? '' : retro() ? `Ln : ${l.number}   Col : ${h - l.from + 1}   Sel : ${sel}` : `Line ${l.number}, column ${h - l.from + 1}`;
+  $('length').textContent = active && !cur().pane ? `length : ${s.doc.length}   lines : ${s.doc.lines}` : ''; }
 
 function show(key) {
-  if (active && docs.has(active)) docs.get(active).state = editor.view.state;
-  active = key;
-  if (key) editor.view.setState(docs.get(key).state);
-  $('editor').hidden = !key; $('none').hidden = !!key;
-  drawTabs(); drawTree(); place();
+  if (active && docs.has(active) && !cur().pane) docs.get(active).state = editor.view.state;
+  active = key; const pane = key && docs.get(key).pane;
+  if (key && !pane) editor.view.setState(docs.get(key).state);
+  $('editor').hidden = !key || !!pane; $('none').hidden = !!key; $('pane').hidden = !pane; $('pane').replaceChildren(...(pane ? [pane] : []));
+  drawTabs(); drawTree(); place(); emit('show', key);
 }
 const open = attempt(async (path, line) => {
   if (!docs.has(path)) {
@@ -78,6 +80,12 @@ const openDiff = attempt(async (path, staged) => {
   if (active === key) active = null;
   show(key);
 });
+// A tab that shows something other than text. `key` must not look like a path: use "data:people.csv", for example.
+function openPane(key, path, label, node, onclose) {
+  docs.set(key, { path, label, diff: true, pane: node, onclose });
+  if (!tabs.includes(key)) tabs.push(key);
+  show(key);
+}
 async function save(key = active) {
   const d = docs.get(key);
   if (!d || d.diff) return true;
@@ -90,7 +98,7 @@ async function save(key = active) {
       if (!await call('confirm', `Replace ${base(d.path)}?`, 'Another app changed this file after you opened it. Replacing it will lose those changes.', 'Replace', true)) return false;
       r = await call('write', d.path, out, 0);
     }
-    d.saved = text; d.mtime = r.mtime; d.dirty = textOf(key) !== text; drawTabs(); return true;
+    d.saved = text; d.mtime = r.mtime; d.dirty = textOf(key) !== text; drawTabs(); emit('saved', d.path); return true;
   } catch (e) { say(`Couldn't save ${base(d.path)}. ${e.message}`, true); return false; }
 }
 async function saveAll() { for (const k of tabs) if (isDirty(k) && !await save(k)) return false; return true; }
@@ -101,7 +109,7 @@ async function closeTab(key = active) {
 }
 function drop(key) {
   const i = tabs.indexOf(key); if (i < 0) return;
-  tabs.splice(i, 1); docs.delete(key);
+  tabs.splice(i, 1); docs.get(key).onclose?.(); docs.delete(key); emit('closed', key);
   if (key === active) { active = null; show(tabs[Math.min(i, tabs.length - 1)] || null); } else drawTabs();
 }
 async function closeAll() { for (const k of [...tabs]) if (!await closeTab(k)) return false; return true; }
@@ -110,16 +118,16 @@ function drawTabs() {
   $('tabs').replaceChildren(...tabs.map(k => {
     const d = docs.get(k), twin = tabs.some(o => o !== k && !docs.get(o).diff && !d.diff && base(docs.get(o).path) === base(d.path));
     return el('div', { className: 'tab' + (k === active ? ' on' : '') + (isDirty(k) ? ' dirty' : '') },
-      el('button', { className: 'name', title: d.path, textContent: (twin ? d.path : base(d.path)) + (d.diff ? ' (changes)' : ''), onclick: () => show(k), aria: { role: 'tab', selected: k === active } }),
+      el('button', { className: 'name', title: d.path, textContent: d.label || (twin ? d.path : base(d.path)) + (d.diff ? ' (changes)' : ''), onclick: () => show(k), aria: { role: 'tab', selected: k === active } }),
       el('button', { className: 'x', textContent: '×', onclick: () => closeTab(k), aria: { label: 'Close ' + base(d.path) } }));
   }));
   $('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   const e = active ? ext(cur().path) : '';
   $('run').disabled = !canRun(e) || cur()?.diff; $('run').style.opacity = $('run').disabled ? .45 : 1;
-  $('debug').hidden = e !== 'py' || cur()?.diff;
+  $('debug').hidden = !(e === 'py' || debuggers[e]) || !!cur()?.diff; $('debug').title = 'Debug this file (F5)';
   $('lang').textContent = { py: 'Python', java: 'Java', js: 'JavaScript', ts: 'TypeScript', html: 'HTML', css: 'CSS', md: 'Markdown', json: 'JSON', xml: 'XML', sql: 'SQL', c: 'C', cpp: 'C++', sh: 'Shell' }[e] || e.toUpperCase();
   for (const [id, off] of [['save', !active || !isDirty(active)], ['saveAll', !tabs.some(isDirty)], ['closeTab', !active], ['find', !active], ['undo', !active || !!cur().diff], ['redo', !active || !!cur().diff], ['cut', !active || !!cur().diff], ['paste', !active || !!cur().diff], ['copy', !active]]) { const b = $('tools').querySelector(`[data-tool=${id}]`); if (b) b.disabled = off; }
-  $('eol').textContent = active && !cur().diff ? (cur().crlf ? 'Dos\\Windows' : 'Unix') : ''; $('enc').textContent = active ? 'UTF-8' : '';
+  $('eol').textContent = active && !cur().diff ? (cur().crlf ? 'Dos\\Windows' : 'Unix') : ''; $('enc').textContent = active && !cur().pane ? 'UTF-8' : '';
   $('title-text').textContent = !folder ? 'Tinker' : retro() ? `${folder}${active ? '/' + cur().path : ''} - Tinker` : base(folder);
   send('unsaved', tabs.some(isDirty));
   if (folder) pref('tabs:' + folder, { tabs: tabs.filter(k => !docs.get(k).diff), active: cur()?.diff ? null : active });
@@ -300,7 +308,7 @@ async function newTerm(name = 'Terminal') {
   showTerm(id); return t;
 }
 const early = new Map();
-function feed(t, d) { t.last = Date.now(); t.x.write(d, () => { if (debugging?.t === t) readDebugger(debugging); }); }
+function feed(t, d) { t.last = Date.now(); t.x.write(d, () => { if (debugging?.t === t && !debugging.send) readDebugger(debugging); }); }
 // Reads the lines the terminal shows since the last stop, with wrapped lines joined up again.
 function readDebugger(s) {
   const b = s.t.x.buffer.active, end = b.baseY + b.cursorY, lines = [];
@@ -346,15 +354,18 @@ async function run() {
   const d = cur(); if (!d || d.diff) return say('Open a file to run first.', true);
   if (!canRun(ext(d.path))) return say(`Tinker doesn't know how to run .${ext(d.path)} files. You can still use the terminal.`, true);
   if (!await saveAll()) return;
-  await inTerminal('Run', command(ext(d.path), d.path, textOf(active), await call('tempDir')));
+  const t = await inTerminal('Run', command(ext(d.path), d.path, textOf(active), await call('tempDir')));
+  if (t) emit('run', t, d.path);
 }
 
-/* ---------- debugging Python ---------- */
+/* ---------- debugging ---------- */
+const debuggers = {};      // other languages, added by features
 async function debug() {
-  const d = cur(); if (!d || ext(d.path) !== 'py') return say('Debugging works with Python files for now.', true);
+  const d = cur(), e = d && ext(d.path); if (!d || d.diff || e !== 'py' && !debuggers[e]) return say('Open a Python or Java file to debug it.', true);
   if (debugging) return dbg('c');
   if (!await saveAll()) return;
-  const points = tabs.filter(k => ext(k) === 'py' && !docs.get(k).diff).flatMap(k => linesOf(stateOf(k)).map(line => ({ path: k, line })));
+  const points = tabs.filter(k => ext(k) === e && !docs.get(k).diff).flatMap(k => linesOf(stateOf(k)).map(line => ({ path: k, line })));
+  if (debuggers[e]) return debuggers[e].start(d.path, points);
   if (!points.length) say('No breakpoints, so it stops at the first line. Click beside a line number to add one.');
   const t = await inTerminal('Debug', debugCommand(d.path, points)); if (!t) return;
   // Each run gets its own record, so nothing left over from an earlier run can end this one.
@@ -371,11 +382,13 @@ async function stopAt(s, file, line) {
   const rel = file.startsWith(folder + '/') ? file.slice(folder.length + 1) : null;
   if (!rel) return;                      // inside Python's own code
   await open(rel, line); if (debugging !== s) return;
-  clearStop(); editor.view.dispatch({ effects: setStopped.of(line) }); s.t.x.focus();
+  clearStop(); editor.view.dispatch({ effects: setStopped.of(line) }); if (!s.send) s.t.x.focus();
 }
-function clearStop() { for (const k of tabs) { if (k === active) editor.view.dispatch({ effects: setStopped.of(0) }); else docs.get(k).state = docs.get(k).state.update({ effects: setStopped.of(0) }).state; } }
-function endDebug() { debugging?.mark.dispose(); debugging = null; $('dbg').hidden = true; clearStop(); }
-function dbg(k) { if (debugging) { clearStopSoon(k); send('termWrite', debugging.t.id, (k === 'v' ? 'pp {k: v for k, v in locals().items() if not k.startswith("__")}' : k) + '\r'); } }
+function clearStop() { for (const k of tabs) { if (k === active) { if (!docs.get(k).pane) editor.view.dispatch({ effects: setStopped.of(0) }); } else if (!docs.get(k).pane) docs.get(k).state = docs.get(k).state.update({ effects: setStopped.of(0) }).state; } }
+// A feature's debugger registers { t, send(key), end() } here. `key` is a debug button: c n s r v q. It then calls stopAt and endDebug.
+function beginDebug(s) { debugging = s; $('dbg').hidden = false; }
+function endDebug() { const s = debugging; debugging = null; s?.mark?.dispose(); s?.end?.(); $('dbg').hidden = true; clearStop(); }
+function dbg(k) { if (debugging?.send) { clearStopSoon(k); return debugging.send(k); } if (debugging) { clearStopSoon(k); send('termWrite', debugging.t.id, (k === 'v' ? 'pp {k: v for k, v in locals().items() if not k.startswith("__")}' : k) + '\r'); } }
 const clearStopSoon = k => { if ('cq'.includes(k)) clearStop(); };
 for (const b of $('dbg').children) b.onclick = () => dbg(b.dataset.d);
 
@@ -412,7 +425,7 @@ const openFolder = attempt(async path => {
   const r = await call('openFolder', path);
   for (const t of [...terms.values()]) send('termClose', t.id);
   docs.clear(); tabs = []; active = null; folder = r.root; status = null; draft = ''; expanded = new Set(); $('hits').replaceChildren(); $('q').value = ''; $('q-count').textContent = '';
-  $('folder').textContent = r.name; $('folder').title = r.root; $('welcome').hidden = true;
+  emit('folder', r.root); $('folder').textContent = r.name; $('folder').title = r.root; $('welcome').hidden = true;
   const was = pref('tabs:' + folder);
   view('files'); show(null); await loadTree(); refreshGit();
   for (const p of was?.tabs || []) { if (await call('read', p).then(() => true, () => false)) await open(p); }
@@ -436,9 +449,9 @@ const commands = {
   newFile: () => newFile(), newProject: attempt(async () => openFolder(await call('newFolder'))), openFolder: attempt(async () => openFolder(await call('pickFolder'))),
   async closeFolder() { if (!await closeAllKeeping()) return; for (const t of terms.values()) send('termClose', t.id); docs.clear(); tabs = []; active = null; folder = null; await call('closeFolder'); show(null); welcome(); },
   save: () => save(), saveAll, closeTab: () => active ? closeTab() : undefined,
-  find: () => { if (active) openSearchPanel(editor.view); }, search: () => { view('search'); $('q').focus(); $('q').select(); }, files: () => view('files'), git: () => { view('git'); refreshGit(); },
+  find: () => { if (active && !cur().pane) openSearchPanel(editor.view); }, search: () => { view('search'); $('q').focus(); $('q').select(); }, files: () => view('files'), git: () => { view('git'); refreshGit(); },
   quickOpen: attempt(async () => { const f = await call('walk'); pick('Go to a file', f.map(p => ({ label: p, short: base(p), note: dirOf(p), run: () => open(p) }))); }),
-  goLine: () => { if (active) pick('Type a line number', [], t => /^\d+$/.test(t) && { label: `Go to line ${t}`, run: () => editor.goTo(+t) }); },
+  goLine: () => { if (active && !cur().pane) pick('Type a line number', [], t => /^\d+$/.test(t) && { label: `Go to line ${t}`, run: () => editor.goTo(+t) }); },
   palette: () => pick('Type a command', NAMES.map(([label, id, note]) => ({ label, note, run: () => go(id) }))),
   run: attempt(run), debug: attempt(debug), breakpoint: () => { if (active && !cur().diff) toggleBreakpoint(editor.view); },
   terminal: () => { if (!terms.size) return newTerm(); const h = !$('panel').hidden; $('panel').hidden = $('split').hidden = h; if (h) editor.view.focus(); else showTerm(term); }, newTerminal: () => newTerm(),
@@ -446,9 +459,16 @@ const commands = {
   undo: () => { undo(editor.view); }, redo: () => { redo(editor.view); }, cut: () => send('edit', 'cut'), copy: () => send('edit', 'copy'), paste: () => send('edit', 'paste'),
   branches, async saveBeforeClose() { if (await closeAllKeeping()) send('quitNow'); else send('stay'); },
 };
-const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '⇧⌘N'], ['Open Folder', 'openFolder', '⌘O'], ['Close Folder', 'closeFolder'], ['Save', 'save', '⌘S'], ['Save All', 'saveAll', '⌥⌘S'], ['Run File', 'run', '⌘R'], ['Debug Python File', 'debug', 'F5'], ['Toggle Breakpoint', 'breakpoint', 'F9'],
+const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '⇧⌘N'], ['Open Folder', 'openFolder', '⌘O'], ['Close Folder', 'closeFolder'], ['Save', 'save', '⌘S'], ['Save All', 'saveAll', '⌥⌘S'], ['Run File', 'run', '⌘R'], ['Debug File', 'debug', 'F5'], ['Toggle Breakpoint', 'breakpoint', 'F9'],
   ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
 function go(id) { if (!Object.hasOwn(commands, id)) return; if (needsFolder.has(id) && !folder) return say('Open a folder first.', true); if ($('ask').open && id !== 'saveBeforeClose') return; if ($('palette').open) $('palette').close(); return commands[id](); }
+// Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), folder(root), run(terminal, path), theme().
+const ctx = {
+  $, el, call, send, say, attempt, pref, base, dirOf, ext, ask, css, retro, dark, editor, docs, terms, emit, on: window.tinker.on,
+  get active() { return active; }, get folder() { return folder; }, get tabs() { return tabs; }, get debugging() { return debugging; },
+  cur, stateOf, textOf, isDirty, open, openPane, show, drop, saveAll, inTerminal, newTerm, showTerm, drawTabs, beginDebug, endDebug, stopAt, clearStop, go: id => go(id),
+};
+for (const f of features) { const p = f(ctx); parts.push(p); Object.assign(commands, p.commands); Object.assign(debuggers, p.debuggers); NAMES.push(...(p.names || [])); for (const n of p.needsFolder || []) needsFolder.add(n); }
 window.tinker.on('command', go);
 let changeTimer = 0;
 window.tinker.on('changed', () => { clearTimeout(changeTimer); changeTimer = setTimeout(() => { loadTree(); refreshGit(); refreshOpen(); }, 100); });
@@ -464,7 +484,7 @@ function theme() {
   const s = skin(); document.documentElement.dataset.theme = s === 'system' ? (system.matches ? 'dark' : 'light') : s;
   (s === 'retro' ? $('tools') : $('bar')).append($('debug'), $('run'));
   for (const t of terms.values()) { t.x.options.theme = colours(); t.x.options.fontFamily = termFont(); t.fit.fit(); }
-  editor.view.requestMeasure(); place(); drawTabs();
+  editor.view.requestMeasure(); place(); drawTabs(); emit('theme');
 }
 function setTheme(s) { pref('skin', s); send('theme', s); theme(); }
 for (const m of ['File', 'Edit', 'Go', 'Run', 'Terminal', 'View', 'Window']) $('menus').append(el('button', { textContent: m, onclick: e => { const r = e.currentTarget.getBoundingClientRect(); send('popMenu', m, r.left, r.bottom); }, aria: { haspopup: 'menu' } }));

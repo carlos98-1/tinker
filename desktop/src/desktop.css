@@ -52,3 +52,4 @@
 .cm-bp .cm-gutterElement:hover::after{background:color-mix(in srgb,var(--err) 40%,transparent)}.cm-bp .cm-gutterElement.on::after{background:var(--err)}
 .cm-stopped{background:color-mix(in srgb,var(--go) 30%,transparent)!important}
 .cm-changedLine,.cm-insertedLine{background:color-mix(in srgb,var(--str) 14%,transparent)!important}.cm-deletedChunk{background:color-mix(in srgb,var(--err) 12%,transparent)!important}
+#pane { flex: 1; min-height: 0; overflow: auto; }

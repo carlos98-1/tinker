@@ -5,6 +5,8 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import * as pty from 'node-pty';
+import features from './main/index.js';
+import * as tools from './main/tools.js';
 
 const SKIP = new Set(['.git', 'node_modules', '__pycache__', '.venv', 'venv', '.DS_Store', '.idea']);
 const MAX = 5e6;
@@ -29,7 +31,7 @@ function inside(rel) { const p = full(rel); if (p === root) throw new Error('Tha
 async function openFolder(dir) {
   dir = await fsp.realpath(dir);
   if (!(await fsp.stat(dir)).isDirectory()) throw new Error('That is not a folder.');
-  root = dir;
+  root = dir; for (const f of parts) f.folder?.(dir);
   state.recent = [dir, ...state.recent.filter(r => r !== dir)].slice(0, 10); saveState();
   watcher?.close(); watcher = null;
   let timer = 0;
@@ -70,6 +72,7 @@ async function readText(rel) {
 const git = (...args) => new Promise((ok, no) => execFile('git', args, { cwd: root, maxBuffer: 2e7, env: { ...process.env, PATH: `${process.env.PATH}:/opt/homebrew/bin:/usr/local/bin`, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } },
   (e, out, err) => e ? no(new Error((err || out || e.message).trim())) : ok(out)));
 
+const tempDir = () => path.join(app.getPath('temp'), 'tinker-build');
 const api = {
   /* folders */
   recent: () => state.recent.filter(r => fs.existsSync(r)).map(r => ({ path: r, name: path.basename(r), where: path.dirname(r).replace(os.homedir(), '~') })),
@@ -84,7 +87,7 @@ const api = {
     return r.filePath;
   },
   openFolder,
-  closeFolder() { watcher?.close(); watcher = null; root = null; win.setTitle('Tinker'); },
+  closeFolder() { watcher?.close(); watcher = null; root = null; for (const f of parts) f.folder?.(null); win.setTitle('Tinker'); },
 
   /* files */
   async list(rel) {
@@ -194,14 +197,14 @@ const api = {
   termOpen(cols, rows) {
     const id = String(++lastTerm);
     const sh = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
-    const p = pty.spawn(sh, ['-l'], { name: 'xterm-256color', cols, rows, cwd: root || os.homedir(), env: { ...process.env, TERM_PROGRAM: 'Tinker', COLORTERM: 'truecolor', LANG: process.env.LANG || 'en_GB.UTF-8' } });
+    const p = pty.spawn(sh, ['-l'], { name: 'xterm-256color', cols, rows, cwd: root || os.homedir(), env: { ...process.env, TERM_PROGRAM: 'Tinker', COLORTERM: 'truecolor', LANG: process.env.LANG || 'en_GB.UTF-8', ...Object.assign({}, ...parts.map(f => f.env?.() || {})) } });
     terms.set(id, { p, shell: path.basename(sh) });
     p.onData(d => win?.webContents.send('term', id, d));
     p.onExit(() => { terms.delete(id); win?.webContents.send('termExit', id); });
     return id;
   },
   termBusy: id => { const t = terms.get(id); return t ? path.basename(t.p.process || '').replace(/^-/, '') !== t.shell : true; },
-  tempDir: () => path.join(app.getPath('temp'), 'tinker-build'),
+  tempDir,
   info: () => ({ version: app.getVersion(), mac: process.platform === 'darwin' }),
   async confirm(message, detail, yes, danger) {
     const r = await dialog.showMessageBox(win, { type: danger ? 'warning' : 'question', message, detail, buttons: [yes, 'Cancel'], defaultId: 0, cancelId: 1 });
@@ -225,6 +228,15 @@ const messages = {
   window: what => { if (what === 'min') win?.minimize(); else if (what === 'max') win?.isMaximized() ? win.unmaximize() : win?.maximize(); else win?.close(); },
   popMenu: (label, x, y) => Menu.getApplicationMenu().items.find(i => i.label === label)?.submenu.popup({ window: win, x: Math.round(x), y: Math.round(y) }),
 };
+// What the main half of a feature is given.
+const m = {
+  get win() { return win; }, get root() { return root; }, get state() { return state; }, saveState, full, inside, readText, walk, tempDir, tools, app, shell, dialog,
+  dir: __dirname,                                  // the built app, which holds java/ and python/
+  send: (event, ...args) => win?.webContents.send(event, ...args),
+  quitForUpdate: () => { quitting = true; win?.close(); },
+};
+const parts = features.map(f => f(m));
+for (const f of parts) { Object.assign(api, f.api); Object.assign(messages, f.messages); }
 const own = e => win && e.senderFrame === win.webContents.mainFrame;
 ipcMain.handle('call', async (e, name, ...args) => {
   if (!own(e) || !Object.hasOwn(api, name)) return { error: 'Not allowed.' };
@@ -251,21 +263,22 @@ function createWindow() {
     if (unsaved) { e.preventDefault(); win.webContents.send('command', 'saveBeforeClose'); return; }
     state.bounds = win.getNormalBounds(); saveState();
   });
-  win.on('closed', () => { win = null; root = null; watcher?.close(); watcher = null; for (const t of terms.values()) t.p.kill(); terms.clear(); });
+  win.on('closed', () => { win = null; root = null; watcher?.close(); watcher = null; for (const t of terms.values()) t.p.kill(); terms.clear(); for (const f of parts) f.quit?.(); });
 }
 function menu() {
   const c = (label, accelerator, command) => ({ label, accelerator, click: () => { if (win) win.webContents.send('command', command); else { createWindow(); } } });
   const line = { type: 'separator' };
+  const more = name => { const l = parts.flatMap(f => f.menu?.[name] || []); return l.length ? [line, ...l.map(i => c(...i))] : []; };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'File', submenu: [c('New File…', 'CmdOrCtrl+N', 'newFile'), c('New Project…', 'CmdOrCtrl+Shift+N', 'newProject'), c('Open Folder…', 'CmdOrCtrl+O', 'openFolder'), line,
-      c('Save', 'CmdOrCtrl+S', 'save'), c('Save All', 'CmdOrCtrl+Alt+S', 'saveAll'), line, c('Close Tab', 'CmdOrCtrl+W', 'closeTab'), c('Close Folder', undefined, 'closeFolder')] },
+      c('Save', 'CmdOrCtrl+S', 'save'), c('Save All', 'CmdOrCtrl+Alt+S', 'saveAll'), line, c('Close Tab', 'CmdOrCtrl+W', 'closeTab'), c('Close Folder', undefined, 'closeFolder'), ...more('File')] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, line, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, line,
-      c('Find', 'CmdOrCtrl+F', 'find'), c('Find in Files', 'CmdOrCtrl+Shift+F', 'search')] },
-    { label: 'Go', submenu: [c('Go to File…', 'CmdOrCtrl+P', 'quickOpen'), c('Go to Line…', 'Ctrl+G', 'goLine'), c('Command Palette…', 'CmdOrCtrl+Shift+P', 'palette')] },
-    { label: 'Run', submenu: [c('Run File', 'CmdOrCtrl+R', 'run'), c('Debug Python File', 'F5', 'debug'), c('Toggle Breakpoint', 'F9', 'breakpoint')] },
+      c('Find', 'CmdOrCtrl+F', 'find'), c('Find in Files', 'CmdOrCtrl+Shift+F', 'search'), ...more('Edit')] },
+    { label: 'Go', submenu: [c('Go to File…', 'CmdOrCtrl+P', 'quickOpen'), c('Go to Line…', 'Ctrl+G', 'goLine'), c('Command Palette…', 'CmdOrCtrl+Shift+P', 'palette'), ...more('Go')] },
+    { label: 'Run', submenu: [c('Run File', 'CmdOrCtrl+R', 'run'), c('Debug File', 'F5', 'debug'), c('Toggle Breakpoint', 'F9', 'breakpoint'), ...more('Run')] },
     { label: 'Terminal', submenu: [c('Show or Hide Terminal', 'Ctrl+`', 'terminal'), c('New Terminal', 'Ctrl+Shift+`', 'newTerminal')] },
-    { label: 'View', submenu: [c('Files', 'CmdOrCtrl+Shift+E', 'files'), c('Git', 'Ctrl+Shift+G', 'git'), line, c('Bigger Text', 'CmdOrCtrl+=', 'bigger'), c('Smaller Text', 'CmdOrCtrl+-', 'smaller'), { label: 'Theme', submenu: [c('Retro', undefined, 'themeRetro'), c('Match My Mac', undefined, 'themeSystem'), c('Light', undefined, 'themeLight'), c('Dark', undefined, 'themeDark')] }, line, { role: 'togglefullscreen' }] },
+    { label: 'View', submenu: [c('Files', 'CmdOrCtrl+Shift+E', 'files'), c('Git', 'Ctrl+Shift+G', 'git'), line, c('Bigger Text', 'CmdOrCtrl+=', 'bigger'), c('Smaller Text', 'CmdOrCtrl+-', 'smaller'), { label: 'Theme', submenu: [c('Retro', undefined, 'themeRetro'), c('Match My Mac', undefined, 'themeSystem'), c('Light', undefined, 'themeLight'), c('Dark', undefined, 'themeDark')] }, ...more('View'), line, { role: 'togglefullscreen' }] },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] },
   ]));
 }
