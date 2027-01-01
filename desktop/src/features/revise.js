@@ -6,7 +6,7 @@ export const cardsIn = (text, path) => {
   const out = [], lines = text.replace(/\r\n?/g, '\n').split('\n'); let card = null, side = '', fence = '';
   const end = () => { if (card && card.q.trim() && card.a.trim()) out.push({ ...card, q: card.q.trim(), a: card.a.trim() }); card = null; side = ''; };
   lines.forEach((l, i) => {
-    const f = /^\s*(```+|~~~+)/.exec(l), m = !fence && /^\s*(?:[-*+]\s+)?(?:\*\*|__)?(Q|A)(?:uestion|nswer)?\s*[:.](?:\*\*|__)?\s*(.*)$/.exec(l), pair = !fence && !f && !card && /^\s*(?:[-*+]\s+)?(.+?)\s+::\s+(.+)$/.exec(l);
+    const f = /^\s*(```+|~~~+)/.exec(l), m = !fence && /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(Q|A)(?:uestion|nswer)?\s*\d*\s*(?:\*\*|__)?:(?:\*\*|__)?\s*(.*)$/.exec(l), pair = !fence && !f && !card && /^\s*(?:[-*+]\s+)?(.+?)\s+::\s+(.+)$/.exec(l);
     if (m && m[1] === 'Q') { end(); card = { path, line: i + 1, q: m[2], a: '' }; side = 'q'; } else if (m && card) { side = 'a'; card.a += (card.a ? '\n' : '') + m[2]; }
     else if (pair) out.push({ path, line: i + 1, q: pair[1].trim(), a: pair[2].trim() });
     else if (card) { if (!fence && (/^#{1,6}\s/.test(l) || /^\s*([-*_])(\s*\1){2,}\s*$/.test(l) || side === 'a' && !l.trim() && card.a.trim() && !/^(\s{2,}|\s*[-*+\d$|`]|\s*$)/.test(lines[i + 1] || ''))) end(); else card[side] += '\n' + l; }
