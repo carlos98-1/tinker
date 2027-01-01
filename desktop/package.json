@@ -1,7 +1,7 @@
 {
   "name": "tinker-desktop",
   "productName": "Tinker",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "private": true,
   "description": "Tinker for Mac: a code editor with real folders, a terminal, Git and debugging",
   "scripts": {
@@ -9,6 +9,10 @@
     "start": "electron app"
   },
   "news": [
+    "Search Visualiser, in the Go menu: watch BFS, DFS, uniform cost, greedy and A* explore a graph or maze step by step, then test yourself",
+    "Practice Problems, in the Go menu: 20 exercises in Python or Java, with hidden tests and hints one at a time",
+    "Explain, in databases and SQL results, shows what each part of a SELECT does to the rows",
+    "Check Design, in databases, looks for missing keys and for facts that are stored twice (1NF, 2NF and 3NF)",
     "How Fast Is It? in the Run menu: tries a Python function on bigger inputs, draws the curve and names its Big-O",
     "Revise, in the Go menu: flashcards from your Markdown notes, which come back just before you forget them",
     "Databases: open an SQLite file (.db) or press Run on a .sql file, and get a diagram of the tables",

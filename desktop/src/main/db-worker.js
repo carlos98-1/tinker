@@ -105,7 +105,7 @@ function design() {
   fresh(); const tables = schema().filter(t => t.type === 'table' && !t.broken), out = [], say = (table, rule, what, fix) => out.push({ table, rule, what, fix }), names = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
   for (const t of tables) {
     const key = t.columns.filter(c => c.key).map(c => c.name), rest = t.columns.filter(c => !c.key).slice(0, 40).map(c => c.name), from = q(t.name), n = t.rows ?? Infinity;
-    if (!key.length) { const good = n > 1 && n < 2e5 ? t.columns.slice(0, 40).find(c => one(`SELECT count(DISTINCT ${q(c.name)}) FROM ${from}`) === n) : null; say(t.name, 'Key', `${t.name} has no primary key, so two rows could be exactly the same.`, good ? `Every ${good.name} is different so far, so it might do.` : 'Choose the column, or columns together, that pick out one row.'); }
+    if (!key.length) { const good = n > 1 && n < 2e5 ? t.columns.slice(0, 40).filter(c => !/name|title/i.test(c.name)).find(c => one(`SELECT count(DISTINCT ${q(c.name)}) FROM ${from}`) === n) : null; say(t.name, 'Key', `${t.name} has no primary key, so two rows could be exactly the same.`, good ? `Every ${good.name} is different so far, so it might do.` : 'Choose the column, or columns together, that pick out one row.'); }
     const sets = new Map(); for (const c of t.columns) { const m = /^(.*?[a-z])_?(\d{1,2})$/i.exec(c.name); if (m) sets.set(m[1].toLowerCase(), [...(sets.get(m[1].toLowerCase()) || []), c.name]); }
     for (const l of sets.values()) if (l.length > 1) say(t.name, '1NF', `${names(l)} hold the same kind of thing in several columns.`, 'Put them in a table of their own, one to a row, with a foreign key back to this one.');
     for (const c of t.columns.slice(0, 40)) {

@@ -1,0 +1,4 @@
+// Every practice problem, in both languages: the starter runs but doesn't pass, and a right answer does.
+const {go}=require('./lib.cjs'),fs=require('fs');const A=require('./practice-answers.cjs');let root;
+go('problems',d=>{root=d},async h=>{const call=(...a)=>h.p.evaluate(a=>window.tinker.call(...a),a).then(r=>{if(r.error)throw Error(r.error);return r.value}),ids=Object.keys(A).filter(k=>k!=='fill');h.ok('all 20',ids.length===20,ids.length);
+for(const lang of ['py','java']){const bad=[];for(const id of ids){const s=await call('practiceStart',id,lang),f=root+'/'+s.path,start=fs.readFileSync(f,'utf8'),a=await call('practiceCheck',s.path);if(!a.results||a.results.every(r=>r.ok))bad.push([id,'starter',a]);fs.writeFileSync(f,A.fill(start,id,lang));const b=await call('practiceCheck',s.path);if(!b.results?.every(r=>r.ok)||b.banned)bad.push([id,'answer',b])}h.ok(`every ${lang} problem can be solved`,!bad.length,bad)}});

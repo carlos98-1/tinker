@@ -54,8 +54,11 @@ After that, an **Update** button appears in the status bar when there is a new v
 - **How Fast Is It?** in the Run menu runs one Python function on bigger and bigger inputs, draws how the work grows and names its Big-O. It also notices when a built-in such as `in` or `sorted` is doing the hidden work. Only the file’s functions, classes, imports and values are loaded, not the rest of the program.
 - **Notebooks:** Jupyter notebooks (.ipynb) open as cells you can edit, run and save. Only Python is needed, not Jupyter. Jupyter’s own `%` commands are mostly left out.
 - **Databases:** open an SQLite file (.db, .sqlite) to see its tables and write SQL, with an entity-relationship diagram drawn from the foreign keys. Press Run on a .sql file to try it in an empty practice database or in one of yours. CSV files can be loaded as tables, and results saved as CSV. Nothing to install.
+- **Explain a query:** the Explain button shows what each part of a `SELECT` does to the rows, in the order the database works. **Check design** looks for missing keys and for facts stored more than once.
 - **Class diagrams:** **Go > Class Diagram** draws the project’s Java and Python classes as UML. Drag the boxes, then copy the picture or save it as a PNG.
 - **Reports:** Markdown files show a live preview, with maths written as `$x^2$`. **File > Save as PDF** works for Markdown, notebooks and code.
+- **Search Visualiser:** **Go > Search Visualiser** steps through breadth-first, depth-first, uniform cost, greedy and A* on a graph you type or a maze you draw. **Test me** asks you what comes off the frontier next.
+- **Practice problems:** **Go > Practice Problems** has 20 exercises in Python and Java. Your code goes in a `practice` folder in your project. The problems and their tests are in `desktop/src/problems.js`.
 - **Revise:** **Go > Revise** makes flashcards from Markdown notes. Write `Q:` and `A:` on their own lines, or `term :: meaning`. A card you knew comes back after 1, 3, 7, 16, then 35 days.
 - **Handing in:** **File > Hand In as ZIP** packs the project into one folder in a ZIP. It leaves out Git’s records, installed libraries, compiled files and files that may hold passwords, and lists them so you can check.
 - **To-do list:** **Go > To-Do List** gathers `TODO` and `FIXME` comments, and unticked boxes in Markdown.
