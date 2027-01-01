@@ -1,0 +1,11 @@
+.clash { position: sticky; left: 0; width: var(--clash, 100%); margin: 6px 0 6px 6px; padding: 8px 10px 10px; box-sizing: border-box; border: 1px solid var(--go); border-left-width: 5px; background: var(--panel); color: var(--ink); font: 13px/1.45 system-ui, -apple-system, sans-serif; container-type: inline-size; white-space: normal; cursor: default; }
+.clash p { margin: 6px 0; color: var(--dim); } .clash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; } .clash .row { flex-wrap: wrap; }
+.clash textarea { display: block; width: 100%; min-height: 80px; padding: 6px 8px; border: 1px solid var(--link); background: var(--bg); color: var(--ink); font: var(--size)/1.5 var(--mono); resize: vertical; tab-size: 4; }
+.clash-sides { display: grid; gap: 8px; } .clash-sides section { min-width: 0; border: 1px solid var(--line); background: var(--bg); }
+.clash-sides section.mine { border-top: 3px solid var(--link); } .clash-sides section.theirs { border-top: 3px double var(--kw); }
+.clash-sides h4 { margin: 0; padding: 4px 8px; font-size: 12px; background: var(--panel); border-bottom: 1px solid var(--line); } .clash-sides small { margin-left: 8px; font-weight: 400; color: var(--dim); }
+.clash-sides pre { margin: 0; padding: 6px 8px; max-height: 320px; overflow: auto; font: var(--size)/1.45 var(--mono); white-space: pre; tab-size: 4; user-select: text; } .clash-sides section > p { margin: 0; padding: 6px 8px; color: var(--dim); } .clash-sides img { display: block; max-width: 100%; max-height: 50vh; margin: 8px auto; }
+@container (min-width: 520px) { .clash-sides { grid-template-columns: 1fr 1fr; } }
+.choose { padding: 18px 20px; container-type: inline-size; } .choose h2 { font-size: 17px; } .choose > p { color: var(--dim); } .choose .row { align-items: center; margin-bottom: 14px; }
+#git .left { margin-left: 8px; color: var(--err); font-size: 12px; font-weight: 600; } .done { color: var(--str); } #git .node .done { margin-left: 8px; font-size: 12px; } #git .clash-say { margin-top: 4px; color: var(--ink); }
+[data-theme=retro] :is(.clash, .choose) { font: 12px/1.4 var(--ui); } [data-theme=retro] .clash { border-color: #f0a030; } [data-theme=retro] .done { color: #1c7424; } [data-theme=retro] #git .node .left { color: var(--err); }

@@ -190,8 +190,6 @@ const api = {
     return git('commit', '-m', message);
   },
   async gitIdentity(name, email) { await git('config', '--global', 'user.name', name); await git('config', '--global', 'user.email', email); },
-  async gitPush() { const b = (await git('branch', '--show-current')).trim(); return git('push', '-u', 'origin', b); },
-  gitPull: () => git('pull', '--ff-only'),
   gitBranches: async () => (await git('branch', '--format=%(refname:short)')).split('\n').filter(Boolean),
   gitSwitch: (name, make) => git('switch', ...(make ? ['-c'] : []), '--', name).catch(() => git('switch', ...(make ? ['-c', name] : [name]))),
 

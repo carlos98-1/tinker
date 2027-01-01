@@ -76,12 +76,15 @@ const open = attempt(async (path, line) => {      // line 0 = as text, at the to
   if (line) editor.goTo(line); else editor.view.focus();
 });
 const openDiff = attempt(async (path, staged) => {
-  const key = `diff:${staged ? 'staged' : 'changed'}:${path}`, { before, after } = await call('gitOriginal', path, staged);
-  docs.set(key, { path, diff: true, state: editor.state(path, after, [unifiedMergeView({ original: before, mergeControls: false, collapseUnchanged: { margin: 3, minSize: 6 } }), EditorState.readOnly.of(true)]) });
+  const { before, after } = await call('gitOriginal', path, staged);
+  showDiff(`diff:${staged ? 'staged' : 'changed'}:${path}`, path, before, after);
+});
+function showDiff(key, path, before, after, label) {
+  docs.set(key, { path, label, diff: true, state: editor.state(path, after, [unifiedMergeView({ original: before, mergeControls: false, collapseUnchanged: { margin: 3, minSize: 6 } }), EditorState.readOnly.of(true)]) });
   if (!tabs.includes(key)) tabs.push(key);
   if (active === key) active = null;
   show(key);
-});
+}
 // A tab that shows something other than text. `key` must not look like a path: use "data:people.csv", for example.
 // A key that starts with "file:" stands for that file, so its tab comes back when the folder is opened again.
 function openPane(key, path, label, node, onclose) {
@@ -223,7 +226,9 @@ for (const id of ['q', 'q-case', 'q-regex']) $(id).addEventListener('input', () 
 let busyGit = false, draft = '';
 const refreshGit = async () => {
   if (!folder) return;
-  status = await call('gitStatus').catch(e => ({ repo: false, error: e.message }));
+  const next = await call('gitStatus').catch(e => ({ repo: false, error: e.message }));
+  if (next.repo) Object.assign(next, await call('gitExtra').catch(() => ({})));
+  if (!folder) return; status = next;
   const n = status.repo ? new Set([...status.staged, ...status.changed].map(c => c.path)).size : 0;
   $('git-count').hidden = !n; $('git-count').textContent = n;
   $('branch').hidden = !status.repo; $('branch').textContent = status.repo ? `${status.branch}${status.ahead ? ` ↑${status.ahead}` : ''}${status.behind ? ` ↓${status.behind}` : ''}` : '';
@@ -232,13 +237,11 @@ const refreshGit = async () => {
 async function doGit(what, fn) {
   if (busyGit) return;
   busyGit = true; say(what + '…'); drawGit();
-  try { await fn(); say(what + ': done'); } catch (e) { gitProblem(e.message); } finally { busyGit = false; }
+  try { const r = await fn(); say(r?.say || what + ': done'); } catch (e) { gitProblem(e.message); } finally { busyGit = false; }
   await refreshGit(); refreshOpen(); loadTree();
 }
 function gitProblem(m) {
-  const plain = /Authentication failed|could not read (Username|Password)|terminal prompts disabled|Permission denied \(publickey\)/i.test(m) ? 'GitHub needs you to sign in. Type "git push" in the terminal below to do that once.'
-    : /non-fast-forward|fetch first|rejected/i.test(m) ? 'GitHub has newer changes. Pull first, then push.' : /diverg|Not possible to fast-forward/i.test(m) ? 'Your copy and GitHub have both changed. Type "git pull --rebase" in the terminal to combine them.' : m.split('\n').find(l => /error|fatal/i.test(l)) || m.split('\n')[0];
-  say(plain, true);
+  say(parts.map(f => f.gitSays?.(m)).find(Boolean) || m.split('\n').find(l => /error|fatal/i.test(l)) || m.split('\n')[0], true);
 }
 function drawGit() {
   const g = $('git'); if (g.contains(document.activeElement) && document.activeElement.id === 'commit-msg' && status?.repo && g.dataset.busy === String(busyGit)) draft = $('commit-msg').value;
@@ -247,10 +250,11 @@ function drawGit() {
   if (!status?.repo) {
     g.replaceChildren(el('p', { textContent: status?.missing ? 'Git isn’t installed yet. Type "git" in the terminal and your Mac will offer to install it.' : 'Git keeps a history of your project, so you can see and undo changes.' }),
       ...(status?.missing ? [] : [el('button', { className: 'primary', textContent: 'Start using Git here', onclick: () => doGit('Set up Git', () => call('gitInit')) })]));
-    return;
+    return emit('git', g, status);
   }
   const { staged, changed } = status;
   const btn = (t, f, p) => el('button', { className: p ? 'primary' : 'small', textContent: t, disabled: busyGit, onclick: f });
+  const own = parts.map(f => f.gitView?.(status, btn)).find(Boolean); if (own) { g.replaceChildren(...own); return emit('git', g, status); }
   const list = (items, isStaged) => el('ul', {}, ...items.map(c => el('li', { className: 'node' },
     el('button', { className: 'open g-' + c.kind, title: `${c.path} (${c.kind})`, textContent: base(c.path), onclick: () => openDiff(c.path, isStaged) }),
     ...(isStaged ? [] : [el('button', { className: 'act', textContent: 'Undo', onclick: attempt(async () => { if (await call('confirm', `Undo your changes to ${base(c.path)}?`, c.kind === 'new' ? 'This is a new file, so it moves to the Bin.' : 'This can’t be reversed.', 'Undo changes', true)) await doGit('Undo changes', () => call('gitDiscard', c.path, c.kind === 'new')); }) })]),
@@ -258,11 +262,22 @@ function drawGit() {
   const msg = el('textarea', { id: 'commit-msg', value: draft, placeholder: 'What did you change?', oninput: e => { draft = e.target.value; }, aria: { label: 'Commit message' } });
   g.replaceChildren(msg, el('div', { className: 'row' },
     btn(staged.length ? `Commit ${staged.length} staged` : 'Commit all', commit, true),
-    ...(status.remote ? [btn(status.behind ? `Pull ${status.behind}` : 'Pull', () => doGit('Pull', () => call('gitPull'))), btn(status.ahead ? `Push ${status.ahead}` : 'Push', () => doGit('Push', () => call('gitPush')))] : [])),
+    ...(status.remote ? [btn(status.behind ? `Pull ${status.behind}` : 'Pull', () => go('pull')), btn(status.ahead ? `Push ${status.ahead}` : 'Push', () => go('push'))] : [])),
     ...(staged.length ? [el('h3', { textContent: 'Staged' }), list(staged, true)] : []),
     ...(changed.length ? [el('h3', {}, 'Changes', btn('Stage all', () => doGit('Stage all', () => call('gitStage', changed.map(c => c.path))))), list(changed, false)] : []),
     ...(!staged.length && !changed.length ? [el('p', { textContent: 'No changes since your last commit.' })] : []));
+  emit('git', g, status);
   if (typing !== false && typing !== undefined) { msg.focus(); msg.setSelectionRange(typing, typing); }
+}
+// Does something that makes a commit, asking first who is making it if Git doesn't know.
+async function named(fn) {
+  try { return await fn(); } catch (e) {
+    if (e.message !== 'NEEDS_NAME') throw e;
+    const who = await call('githubIdentity').catch(() => null);
+    const r = await ask({ title: 'Who is committing?', text: 'Git puts this on every commit, so it is public if you push to a public repo.' + (who ? ' This is your GitHub name, and an address from GitHub that keeps your own email private.' : ''), fields: [{ label: 'Name', value: who?.name }, { label: 'Email', value: who?.email }], yes: 'Save' });
+    if (!r) throw new Error('Commit cancelled.');
+    await call('gitIdentity', ...r); return fn();
+  }
 }
 async function commit() {
   const text = draft.trim();
@@ -271,12 +286,7 @@ async function commit() {
   if (!await saveAll()) return;
   await doGit('Commit', async () => {
     if (!status.staged.length) await call('gitStage', status.changed.map(c => c.path));
-    try { await call('gitCommit', text); } catch (e) {
-      if (e.message !== 'NEEDS_NAME') throw e;
-      const r = await ask({ title: 'Who is committing?', text: 'Git puts this on every commit, so it is public if you push to a public repo.', fields: [{ label: 'Name' }, { label: 'Email' }], yes: 'Save' });
-      if (!r) throw new Error('Commit cancelled.');
-      await call('gitIdentity', ...r); await call('gitCommit', text);
-    }
+    await named(() => call('gitCommit', text));
     draft = '';
     if ($('commit-msg')) $('commit-msg').value = '';
   });
@@ -470,11 +480,13 @@ const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '�
   ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
 function go(id) { if (!Object.hasOwn(commands, id)) return; if (needsFolder.has(id) && !folder) return say('Open a folder first.', true); if ($('ask').open && id !== 'saveBeforeClose') return; if ($('palette').open) $('palette').close(); return commands[id](); }
 // Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), renamed(newPathFor), folder(root), run(terminal, path), theme(),
+// git(element, status) after the Git view is drawn, clash(key) when a file starts or stops having Git's marks,
 // and from Python's debugger: debugStart(session), debugStop(session), debugGo(session).
 const ctx = {
   $, el, call, send, say, attempt, pref, base, dirOf, ext, ask, css, retro, dark, editor, docs, terms, emit, on: window.tinker.on,
   get active() { return active; }, get folder() { return folder; }, get tabs() { return tabs; }, get debugging() { return debugging; },
-  cur, stateOf, textOf, isDirty, open, openPane, show, drop, saveAll, inTerminal, newTerm, showTerm, drawTabs, beginDebug, endDebug, stopAt, clearStop, closeAllKeeping, go: id => go(id),
+  cur, stateOf, textOf, isDirty, open, openPane, show, drop, saveAll, inTerminal, newTerm, showTerm, drawTabs, beginDebug, endDebug, stopAt, clearStop, closeAllKeeping,
+  save, showDiff, openFolder, view, doGit, named, refreshGit, refreshOpen, get status() { return status; }, go: id => go(id),
 };
 for (const f of features) { const p = f(ctx); parts.push(p); Object.assign(commands, p.commands); Object.assign(debuggers, p.debuggers); NAMES.push(...(p.names || [])); for (const n of p.needsFolder || []) needsFolder.add(n); }
 window.tinker.on('command', id => { go(id); });
