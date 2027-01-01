@@ -8,7 +8,8 @@ import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
 
 const zip = promisify(gzip), unzip = promisify(gunzip), sha = t => createHash('sha1').update(t).digest('hex');
-const MOST = 100, DAYS = 60, BIG = 1e6, PRIVATE = /(^|\/)(\.env[^/]*|\.netrc|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|jks|keystore)|(credentials|secrets?)[^/]*)$/i;
+const MOST = 100, DAYS = 60, BIG = 1e6;
+export const PRIVATE = /(^|\/)(\.env[^/]*|\.netrc|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|jks|keystore)|(credentials|secrets?)[^/]*)$/i;
 
 export default m => {
   const all = () => path.join(m.app.getPath('userData'), 'history'), home = (root = m.root) => path.join(all(), sha(root).slice(0, 20)), spot = rel => path.join(home(), sha(rel).slice(0, 24));

@@ -23,4 +23,5 @@ import database from './database.js';
 import classes from './classes.js';
 import preview from './preview.js';
 import packages from './packages.js';
-export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes, preview, packages];
+import handin from './handin.js';
+export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes, preview, packages, handin];

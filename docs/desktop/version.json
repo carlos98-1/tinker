@@ -6,5 +6,5 @@
     "When a program needs a library such as pandas, the robot can install it for you",
     "Maths formulas show properly in notebooks"
   ],
-  "installer": "d865cdb1774bf292577267ee910b014572716da73c12c0724074f6d48ebd21a9"
+  "installer": "79ae5e93e90ecc60ce289080fbe1b87471abe29163bc4562cc8f1b2603af32d6"
 }

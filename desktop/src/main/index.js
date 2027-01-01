@@ -17,4 +17,5 @@ import notebook from './notebook.js';
 import database from './database.js';
 import pdf from './pdf.js';
 import packages from './packages.js';
-export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy, notebook, database, pdf, packages];
+import handin from './handin.js';
+export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy, notebook, database, pdf, packages, handin];
