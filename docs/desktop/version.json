@@ -17,5 +17,5 @@
     "Fixed: the Git tab could show the last folder’s changes after opening another",
     "Links between your notes work in previews, notebooks and flashcards"
   ],
-  "installer": "1a4dd3c702a0a7c848023613faf5bdf11f7a7a67d016c8cd931466eae3acec7c"
+  "installer": "3b27fd4b62dbef85ea4061292f87207a7a3f2cf1fd75dd6452a43c0ac1640dbd"
 }

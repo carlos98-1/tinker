@@ -6,7 +6,7 @@ import { HighlightStyle, syntaxHighlighting, indentUnit } from '@codemirror/lang
 import { openSearchPanel } from '@codemirror/search';
 import { python } from '@codemirror/lang-python';
 import { java } from '@codemirror/lang-java';
-import { snippetCompletion, completeAnyWord } from '@codemirror/autocomplete';
+import { snippetCompletion, completeAnyWord, closeCompletion, completionStatus } from '@codemirror/autocomplete';
 import { javascript } from '@codemirror/lang-javascript';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
@@ -85,6 +85,8 @@ export function createEditor(parent, { onChange, onRun, onSave, extra = () => []
         languages[ext(path)]?.() || [], look, colours,
         wrap.of(['md', 'txt', ''].includes(ext(path)) ? EditorView.lineWrapping : []),
         EditorView.contentAttributes.of({ autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Code: ' + path }),
+        // Suggestions still on their way when you leave the editor would open late and stay over the text.
+        EditorView.domEventHandlers({ blur: (e, v) => { if (completionStatus(v.state) === 'pending') setTimeout(() => { if (!v.hasFocus) closeCompletion(v); }); } }),
         EditorView.updateListener.of(u => { if (u.docChanged) onChange(u.state.doc.toString()); }),
       ],
     }),
