@@ -1,5 +1,5 @@
 const {go}=require('./lib.cjs'),fs=require('fs');
-go('watch',d=>{fs.writeFileSync(d+'/find.py',`def find(nums, want):
+go('watch',d=>{fs.writeFileSync(d+'/deep.py','def deep(n):\n    return deep(n + 1)\ndeep(0)\n');fs.writeFileSync(d+'/find.py',`def find(nums, want):
     lo, hi = 0, len(nums) - 1
     while lo <= hi:
         mid = (lo + hi) // 2
@@ -56,5 +56,6 @@ await h.file('Main.java');await h.until(async()=>/class Main/.test(await h.text(
 if(j){ok('from the start of main',/Line 7 is about to run/.test(await note()),await note());await p.locator('.watch').focus();for(let i=0;i<3;i++)await p.keyboard.press('ArrowRight');ok('an array with its place',/nums int\[\], 3 items 0 6 ▲ i 1 2 2 9/.test(await vars()),await vars());await p.keyboard.press('End');ok('runs to the end',/then the program is finished/.test(await note())&&/^6$/m.test(await p.locator('.w-out').innerText()),[await note(),await p.locator('.w-out').innerText()]);
 const n=+(await count()).match(/of (\d+)/)[1];let back=false;for(let i=n-1;i>0&&!back;i--){await step(i);back=/fact gives back 2\./.test(await note())}ok('says what a method gives back',back)}
 await h.cmd('closeTab');await h.file('long.py');await h.until(async()=>/while n/.test(await h.text()));await h.cmd('watch');ok('a long one',await h.until(async()=>await p.locator('.watch').isVisible(),25000));await p.locator('.watch').focus();await p.keyboard.press('End');ok('says it is only the start',/first 1,000 steps/.test(await note()),await note());ok('the program carried on',await h.seen(/^end$/m));
+await h.cmd('closeTab');await h.file('deep.py');await h.until(async()=>/def deep/.test(await h.text()));await h.cmd('watch');ok('going round for ever',await h.until(async()=>await p.locator('.watch').isVisible(),25000)&&/RecursionError/.test(await h.term())&&!/tinker_watch\.py"/.test(await h.term()),await h.term());
 await h.cmd('closeTab');await h.file('typo.py');await h.until(async()=>/def f/.test(await h.text()));await h.cmd('watch');ok('a typing mistake',await h.until(async()=>/nothing to watch/.test(await h.msg()),15000)&&/SyntaxError/.test(await h.term()),[await h.msg(),await h.term()]);
 });

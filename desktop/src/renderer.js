@@ -81,13 +81,13 @@ function alone() {
   if (!beside) return;
   const other = halves[1 - at].ed.view; loose(beside); beside = null; other.setState(editor.state('', ''));
   if (at) { const was = editor.view, scroll = was.scrollSnapshot(); at = 0; editor.view.setState(was.state); editor.view.dispatch({ effects: scroll }); was.setState(editor.state('', '')); }
-  drawHalves(); drawTabs();
+  drawHalves(); drawTabs(); emit('beside');
 }
 const seenTabs = [];          // most recent last
 function putBeside(key) {
   if (key === active || docs.get(key)?.pane || !active || cur().pane) return;
   if (beside) loose(beside);
-  const view = halves[1 - at].ed.view; view.setState(docs.get(key).state); beside = key; pin(key, view); drawHalves(); drawTabs();
+  const view = halves[1 - at].ed.view; view.setState(docs.get(key).state); beside = key; pin(key, view); drawHalves(); drawTabs(); emit('beside');
 }
 const openBeside = attempt(async path => {
   if (!active || cur().pane || path === active) return open(path);

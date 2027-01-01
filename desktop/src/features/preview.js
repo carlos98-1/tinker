@@ -38,6 +38,6 @@ export default ctx => {
   return {
     extensions: path => isMd(path) ? [EditorView.updateListener.of(u => { if (u.docChanged) { clearTimeout(soon); soon = setTimeout(draw, 150); } }), EditorView.domEventHandlers({ scroll: (e, v) => { follow(v); } })] : [],
     commands: { preview: toggle, pdf }, names: [['Show or Hide Preview', 'preview', '⇧⌘V'], ['Save as PDF…', 'pdf']], needsFolder: ['preview', 'pdf'],
-    on: { show: place, folder: place, saved: () => { if (side.isConnected) draw(); } },
+    on: { show: place, folder: place, beside: place, saved: () => { if (side.isConnected) draw(); } },
   };
 };

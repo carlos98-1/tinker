@@ -15,6 +15,7 @@ MOST_STEPS, MOST_BYTES, MOST_THINGS, MOST_FRAMES = 1000, 12_000_000, 350, 12
 DULL = re.compile(r'\s*(def|class|import|from|async\s+def|@|"""|\'\'\'|global|nonlocal)\b|\s*(@|"""|\'\'\')')
 steps, out, state = [], [], {'size': 0, 'chars': 0, 'on': True, 'more': False, 'wrote': False, 'depth': 0}
 where = None
+CHECK = os.environ.get('TINKER_VARS_CHECK')      # read once: when the program has run out of room, even looking this up fails
 
 
 def _draw(v, left, seen, name, level=0):
@@ -25,6 +26,10 @@ def _draw(v, left, seen, name, level=0):
     if t in _PLAIN or isinstance(v, (type, types.FunctionType, types.BuiltinFunctionType, types.MethodType, types.ModuleType, types.GeneratorType, BaseException)):
         return plain
     held, lib = _items(v), _lib(v)
+    if lib == 'numpy' and t.__name__ == 'ndarray' and v.ndim in (1, 2) and 0 < v.size <= 400:
+        rows = v.tolist()
+        seen.setdefault('kept', []).append(rows)      # so no other value is given the same id
+        held = len(rows), rows
     if not isinstance(v, dict) and not held and lib not in ('__main__',) and not _theirs(getattr(sys.modules.get(t.__module__), '__file__', None) or '<none>'):
         return plain
     if id(v) in seen:
@@ -108,7 +113,7 @@ def _trace(frame, event, arg):
         elif event == 'return' and arg is not None and frame.f_code.co_name != '<module>' and not frame.f_code.co_flags & 0x20:
             _snap(frame, 'back', frame.f_lineno, _name(frame.f_code) + ' gives back ' + _cut(_show(arg), 120))
     except Exception:
-        if os.environ.get('TINKER_VARS_CHECK'):
+        if CHECK:
             raise
     return _trace if state['on'] else None
 
@@ -173,11 +178,14 @@ def main():
         tb = e.__traceback__
         while tb and not _theirs(tb.tb_frame.f_code.co_filename):
             tb = tb.tb_next
-        last, t = None, tb
+        last, t, mine = None, tb, False
         while t:
             if _theirs(t.tb_frame.f_code.co_filename):
-                last = t
+                last, mine = t, False
+            mine = mine or t.tb_frame.f_code.co_filename == __file__
             t = t.tb_next
+        if last and mine:
+            last.tb_next = None       # it ran out of room while Tinker was looking, which is not the student's concern
         if last and state['on'] and not isinstance(e, KeyboardInterrupt):
             said = _cut(', '.join(a if isinstance(a, str) else _show(a) for a in e.args), 300)
             _snap(last.tb_frame, 'error', last.tb_lineno, type(e).__name__ + (': ' + said if said else ''))
