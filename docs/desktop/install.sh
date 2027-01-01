@@ -3,7 +3,7 @@
 # It downloads Electron (the engine VS Code also uses) from its official GitHub page, checks it, and adds Tinker to it.
 set -euo pipefail
 main() {
-  local from="${TINKER_FROM:-https://carlos98-1.github.io/tinker/desktop}" electron="45.8.3" app_sum="2db14c03d71b972e5911923be2f260b37b0162b0d7cb71b9bace2387394ac00b" sum arch major
+  local from="${TINKER_FROM:-https://carlos98-1.github.io/tinker/desktop}" electron="45.8.3" app_sum="d38e81a692bfb8d117a54e0bc810573315ecddb737bc7ed7db1699578d6462c8" sum arch major
   stop() { echo; echo "Tinker was not installed: $1" >&2; exit 1; }
   [ "$(uname)" = Darwin ] || stop "this installer is for Macs."
   major="$(sw_vers -productVersion | cut -d. -f1)"; [ "$major" -ge 13 ] || stop "it needs macOS 13 or newer."

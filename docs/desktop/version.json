@@ -12,5 +12,5 @@
     "When a program needs a library such as pandas, the robot can install it for you",
     "Fixed: the Git tab could show the last folder’s changes after opening another"
   ],
-  "installer": "fabfd2cf3bed851d53183f0fdeae2a5ea80a62730e4d9dd465f659db5293e8a3"
+  "installer": "ec0f1f3eace17dcf74abd038be8ea002a79559cf36f0b6dd7dea43c6c04f1ba4"
 }

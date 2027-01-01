@@ -417,12 +417,18 @@ function drawTerms() {
 new ResizeObserver(() => { const t = terms.get(term); if (t && !$('panel').hidden) t.fit.fit(); }).observe($('terms'));
 // Waits for a new shell to print its prompt and go quiet, so the command isn't shown twice.
 async function ready(t) { const end = Date.now() + 4000; while (Date.now() < end && !(t.last && Date.now() - t.last > 150)) await new Promise(r => setTimeout(r, 40)); }
-async function inTerminal(name, line) {
+// A program may have ended just now, and a shell can lose what is typed before it has drawn its prompt.
+async function prompted(t) { const end = Date.now() + 1500; while (Date.now() < end && !(t.x.buffer.active.cursorX > 0 && Date.now() - (t.last || 0) > 150)) await new Promise(r => setTimeout(r, 30)); }
+// One command at a time: pressing Run twice must not type the second command into the first program.
+let typing = Promise.resolve();
+function inTerminal(name, line) { const r = typing.then(() => typeIn(name, line)); typing = r.catch(() => {}); return r; }
+async function typeIn(name, line) {
   let t = [...terms.values()].find(t => t.name === name);
+  if (t?.sent) { const left = 400 - (Date.now() - t.sent); if (left > 0) await new Promise(r => setTimeout(r, left)); }      // time for the last one to start
   if (t && await call('termBusy', t.id)) { t.name = 'Terminal'; t = null; }
-  if (!t) { t = await newTerm(name); if (!t) return null; await ready(t); }
+  if (!t) { t = await newTerm(name); if (!t) return null; await ready(t); } else await prompted(t);
   $('panel').hidden = $('split').hidden = false; showTerm(t.id);
-  send('termWrite', t.id, line + '\r'); return t;
+  t.sent = Date.now(); send('termWrite', t.id, line + '\r'); return t;
 }
 // With a chart or a table showing, Run means the program that ran last.
 let lastRun = null; const toRun = () => cur()?.pane ? docs.get(lastRun) : cur();
