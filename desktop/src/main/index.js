@@ -15,4 +15,6 @@ import history from './history.js';
 import tidy from './tidy.js';
 import notebook from './notebook.js';
 import database from './database.js';
-export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy, notebook, database];
+import pdf from './pdf.js';
+import packages from './packages.js';
+export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy, notebook, database, pdf, packages];

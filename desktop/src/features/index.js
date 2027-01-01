@@ -21,4 +21,6 @@ import watch from './watch.js';
 import notebook from './notebook.js';
 import database from './database.js';
 import classes from './classes.js';
-export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes];
+import preview from './preview.js';
+import packages from './packages.js';
+export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes, preview, packages];

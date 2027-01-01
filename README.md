@@ -54,6 +54,8 @@ After that, an **Update** button appears in the status bar when there is a new v
 - **Notebooks:** Jupyter notebooks (.ipynb) open as cells you can edit, run and save. Only Python is needed, not Jupyter. Jupyter’s own `%` commands are mostly left out.
 - **Databases:** open an SQLite file (.db, .sqlite) to see its tables and write SQL, with an entity-relationship diagram drawn from the foreign keys. Press Run on a .sql file to try it in an empty practice database or in one of yours. CSV files can be loaded as tables, and results saved as CSV. Nothing to install.
 - **Class diagrams:** **Go > Class Diagram** draws the project’s Java and Python classes as UML. Drag the boxes, then copy the picture or save it as a PNG.
+- **Reports:** Markdown files show a live preview, with maths written as `$x^2$`. **File > Save as PDF** works for Markdown, notebooks and code.
+- **Missing libraries:** when Python can’t find a well-known library such as pandas, click the robot and it installs it. **Install a Python Library** in the Command Palette does the same for any other.
 - **Two files side by side:** press Cmd+\\, or hold Option and click a file.
 - **Tables and pictures:** `.csv` and `.tsv` files open as tables. `plt.show()` in Python opens a Charts tab.
 - **Group projects:** **File > Copy from GitHub** and **File > Put on GitHub** do what they say, without the terminal. Your sign-in is kept in the Mac's Keychain. If you and a teammate change the same lines, Pull shows both versions side by side and you choose.

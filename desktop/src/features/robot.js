@@ -1,4 +1,5 @@
 import { explain } from './tutor-words.js';
+import { library } from './packages.js';
 
 // The robot from the icon. It peeks over the bottom of the editor, watches programs run, and points at the line that crashed.
 const HEAD = ['.......o.......', '.......k.......', '..kkkkkkkkkkk..', '.kbbbbbbbbbbbk.', '.kbsssssssssbk.', 'kkbsssssssssbkk', 'okbsssssssssbko', 'okbsssssssssbko', 'kkbsssssssssbkk', '.kbsssssssssbk.', '.kccccccccccck.', '..kkkkkkkkkkk..'];
@@ -64,9 +65,10 @@ export default ctx => {
     const e = last, { what, hints } = explain({ ...e, name: e.kind || e.name }), list = el('ol', { aria: { live: 'polite' } });
     const more = el('button', { className: 'main', onclick: () => { list.append(el('li', { textContent: hints[list.children.length] })); label(); list.lastChild.scrollIntoView({ block: 'nearest' }); } });
     const label = () => { const left = hints.length - list.children.length; more.hidden = !left; more.textContent = list.children.length ? `Another hint (${left} left)` : 'Give me a hint'; if (!left) card.focus(); };
+    const lib = e.name === 'ModuleNotFoundError' && library(e.message.match(/No module named '([^']+)'/)?.[1] || ''), get = lib && el('button', { textContent: `Install ${lib}`, onclick: () => { shut(); ctx.installLibrary(lib); } });
     const go = e.where && el('button', { textContent: `Go to line ${e.where.line}`, onclick: () => open(e.where.path, e.where.line) });
     card.replaceChildren(el('header', {}, el('b', { textContent: e.name + (e.where ? `, ${base(e.where.path)} line ${e.where.line}` : '') }), el('button', { className: 'x', textContent: '×', title: 'Close', onclick: shut, aria: { label: 'Close' } })),
-      el('p', { textContent: what }), list, el('footer', {}, more, ...(go ? [go] : [])));
+      el('p', { textContent: what }), list, el('footer', {}, more, ...(get ? [get] : []), ...(go ? [go] : [])));
     label(); card.style.maxHeight = Math.max(150, $('halves').clientHeight - 60) + 'px'; card.hidden = false; card.focus();
   }
   card.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };

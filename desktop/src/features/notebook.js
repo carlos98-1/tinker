@@ -1,34 +1,15 @@
 // Jupyter notebooks (.ipynb): text and code in cells, with what each cell printed, drew or worked out underneath.
 import { Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { marked } from 'marked';
+import { painter, pictures, safe, written } from './markdown.js';
 
 const isBook = p => /\.ipynb$/i.test(p), joined = s => Array.isArray(s) ? s.join('') : String(s ?? ''), linesOf = s => s ? s.match(/[^\n]*\n|[^\n]+$/g) : [];
 const plainText = s => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
 // A line that redraws itself, such as a progress bar, only shows how it ended.
 const settle = s => s.replace(/\r\n/g, '\n').replace(/[^\n]*\r(?=[^\n])/g, '');
 
-// Notebooks come from anywhere, so only plain formatting gets through: no scripts, styles, forms, or pictures from the internet.
-const TAGS = new Set('P H1 H2 H3 H4 H5 H6 UL OL LI B STRONG I EM U S DEL CODE PRE KBD BLOCKQUOTE TABLE THEAD TBODY TFOOT TR TH TD CAPTION A IMG HR BR SPAN DIV SUB SUP DL DT DD CENTER FONT'.split(' '));
-function safe(html) {
-  const from = new DOMParser().parseFromString(html, 'text/html').body, to = document.createElement('div');
-  (function copy(a, b) {
-    for (const n of a.childNodes) {
-      if (n.nodeType === 3) b.append(n.data); if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|IFRAME|OBJECT|SVG|MATH|TITLE|HEAD)$/i.test(n.tagName)) continue;
-      if (!TAGS.has(n.tagName)) { copy(n, b); continue; }
-      const e = document.createElement(n.tagName), src = n.getAttribute('src') || '', href = n.getAttribute('href') || '';
-      if (n.tagName === 'IMG') { if (!/^data:image\/(png|jpeg|gif|webp);base64,/.test(src)) { b.append(n.getAttribute('alt') ? `[Picture: ${n.getAttribute('alt')}]` : '[Picture]'); continue; } e.src = src; e.alt = n.getAttribute('alt') || ''; }
-      if (n.tagName === 'A' && /^(https?:|mailto:)/i.test(href)) { e.href = href; e.target = '_blank'; e.title = href; }
-      for (const k of ['colspan', 'rowspan']) if (/^\d{1,3}$/.test(n.getAttribute(k) || '')) e.setAttribute(k, n.getAttribute(k));
-      copy(n, e); b.append(e);
-    }
-  })(from, to);
-  return to;
-}
-const written = (text, pictures = {}) => safe(marked.parse(text.replace(/\]\(attachment:([^)\s]+)\)/g, (x, name) => { const p = pictures[decodeURIComponent(name)], kind = p && Object.keys(p)[0]; return kind ? `](data:${kind};base64,${joined(p[kind]).replace(/\s/g, '')})` : x; }), { async: false }));
-
 export default ctx => {
-  const { el, call, send, say } = ctx, books = new Map(), runningBooks = new Map();      // path -> book, Python's number -> book
+  const { el, call, send, say } = ctx, colour = painter(ctx), books = new Map(), runningBooks = new Map();      // path -> book, Python's number -> book
   const button = (text, title, go, more = {}) => el('button', { className: 'small', textContent: text, title, onclick: go, ...more });
 
   async function open(path) {
@@ -67,7 +48,7 @@ export default ctx => {
       c.area.replaceChildren(); c.view = new EditorView({ parent: c.area, state: ctx.editor.state(c.code ? 'pane:cell.py' : 'pane:cell.md', c.text, [keys, EditorView.contentAttributes.of({ 'aria-label': c.code ? 'Code' : 'Text' }), EditorView.updateListener.of(u => { if (u.docChanged) { c.text = u.state.doc.toString(); touched(); } })]) });
     }
     function read(c) {
-      c.view?.destroy(); c.view = null; const shown = c.text.trim() ? written(c.text, c.raw.attachments) : el('p', { className: 'n-empty', textContent: 'Empty text. Double-click to write.' }); shown.className += ' n-read'; shown.tabIndex = 0;
+      c.view?.destroy(); c.view = null; const shown = c.text.trim() ? written(c.text, { attached: c.raw.attachments, load: pictures(ctx, path), paint: colour }) : el('p', { className: 'n-empty', textContent: 'Empty text. Double-click to write.' }); shown.className += ' n-read'; shown.tabIndex = 0;
       shown.ondblclick = () => edit(c); shown.onkeydown = e => { if (e.key === 'Enter' && !e.target.closest('a')) { e.preventDefault(); e.shiftKey ? beside(c, 1) : edit(c); } if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); beside(c, e.key === 'ArrowDown' ? 1 : -1); } };
       c.area.replaceChildren(shown);
     }
@@ -134,9 +115,20 @@ export default ctx => {
       if (image) n = el('img', { src: `data:${image};base64,${joined(d[image]).replace(/\s/g, '')}`, alt: 'Chart or picture' });
       else if (d['image/svg+xml']) n = el('img', { src: 'data:image/svg+xml;utf8,' + encodeURIComponent(joined(d['image/svg+xml'])), alt: 'Chart or picture' });
       else if (/<table/i.test(joined(d['text/html'])) || d['text/html'] && !d['text/plain']) { n = safe(joined(d['text/html'])); n.className = 'n-html'; }
-      else if (d['text/markdown']) { n = written(joined(d['text/markdown'])); n.className = 'n-read'; }
+      else if (d['text/markdown']) { n = written(joined(d['text/markdown']), { paint: colour }); n.className = 'n-read'; }
       else if (d['text/plain'] !== undefined) n = el('pre', { textContent: joined(d['text/plain']) }); else return null;
       return n;
+    }
+
+    // The whole notebook as a page to print.
+    async function print() {
+      const all = el('div'), waits = [];
+      for (const c of cells) {
+        if (!c.code) { const n = written(c.text, { attached: c.raw.attachments, load: pictures(ctx, path), paint: colour }); waits.push(n.ready); all.append(n); continue; }
+        if (!c.text.trim() && !c.outputs.length) continue; const pre = el('pre', { className: 'in' }); pre.append(colour(c.text, 'py')); const box = el('div', { className: 'cell' }, ...(c.text.trim() ? [pre] : []));
+        for (const o of c.outputs) { const n = draw(o); if (!n) continue; if (n.tagName === 'PRE') n.className = 'out'; else if (o.output_type === 'error') { n.className = 'bad out'; } else if (n.tagName !== 'IMG') n.className = 'fine'; box.append(n); } all.append(box);
+      }
+      await Promise.all(waits); return all.innerHTML;
     }
 
     /* ---------- saving ---------- */
@@ -156,7 +148,7 @@ export default ctx => {
       try { const next = JSON.parse(r.text); if (Array.isArray(next.cells)) { mtime = r.mtime; fill(next); } } catch {}
     }
     fill(nb);
-    return { node, end, changed, first: () => focus(cells[0]), saver: { dirty: () => dirty, save, run: () => on?.code ? run(on) : on && read(on) } };
+    return { node, end, changed, first: () => focus(cells[0]), saver: { dirty: () => dirty, save, print, run: () => on?.code ? run(on) : on && read(on) } };
   }
 
   ctx.on('notebook', (id, ev) => runningBooks.get(id)?.heard(ev));

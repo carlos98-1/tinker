@@ -1,10 +1,10 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "news": [
-    "Databases: open an SQLite file (.db), see its tables and write SQL, or press Run on a .sql file",
-    "Turn a CSV into a database table, and save what a query finds as a CSV",
-    "Diagrams of your tables and how their keys link, ready to paste into a report",
-    "Class Diagram, in the Go menu, draws your Java and Python classes the UML way"
+    "Markdown files (.md) show a live preview beside them, with maths, tables and pictures",
+    "Save as PDF, in the File menu: reports, notebooks, or your code with line numbers and colours",
+    "When a program needs a library such as pandas, the robot can install it for you",
+    "Maths formulas show properly in notebooks"
   ],
-  "installer": "51c0d32e10b8762fe7d45b85805bcb8c19c0a79d47417e7288508df8cf31f640"
+  "installer": "41de8c04c69e447891a647047d79d15be9f08f3766da768193be7e2ede3e05e3"
 }

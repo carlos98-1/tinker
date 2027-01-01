@@ -1,0 +1,3 @@
+#preview{flex:1 1 0;min-width:0;overflow:auto;border-left:1px solid var(--line);padding:14px 20px 60px;outline-offset:-2px;background:var(--bg);user-select:text}
+.n-sum{text-align:center;margin:10px 0;overflow-x:auto;overflow-y:hidden}.n-badsum{color:var(--err);font-family:var(--mono)}.n-read math{font-size:1.1em}.n-read li>p{margin:4px 0}.n-read hr{border:0;border-top:1px solid var(--line)}
+.p-k{color:var(--kw)}.p-s{color:var(--str)}.p-u{color:var(--num)}.p-c{color:var(--com)}.p-f{color:var(--fn)}.p-y{color:var(--ty)}

@@ -10,7 +10,7 @@ fs.writeFileSync(d+'/plain.py','import os, sys\nprint("plain", [k for k in os.en
 fs.writeFileSync(d+'/lack.py','raise ModuleNotFoundError("No module named \'matplotlib\'")\n')},async h=>{const {p,ok,proj,app}=h;
 const run=async n=>{await h.file(n);await h.until(async()=>(await p.locator('.tab.on').innerText()).includes(n));await h.cmd('run')},on=()=>p.locator('.tab.on').innerText(),thumbs=()=>p.locator('.ch-strip button').count();
 await run('plain.py');ok('plain program untouched',await h.seen(/plain \[\] \[\]/,20000),await h.term());
-await run('lack.py');ok('how to install',await h.until(async()=>/python3 -m pip install matplotlib/.test(await h.msg()),15000),[await h.msg(),await h.term()]);
+await run('lack.py');ok('how to install',await h.until(async()=>/matplotlib isn’t installed yet/.test(await h.msg()),15000),[await h.msg(),await h.term()]);
 await p.keyboard.type('clear; python3 -c "import matplotlib, pandas; print(\'has\', \'it\')" || echo has "not"\n');await h.seen(/has (it|not)/,60000);
 if(!/has it/.test(await h.term())){console.log('charts: skipped: the python3 in the terminal has no matplotlib and pandas');return}
 mine=left().find(n=>n.includes('-'+app.process().pid+'-'))||'';

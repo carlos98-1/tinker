@@ -359,7 +359,7 @@ export default ctx => {
   const tails = new Map();
   ctx.on('term', (id, d) => {
     const text = (tails.get(id) || '') + d, m = text.match(/ModuleNotFoundError[^\n]{0,40}No module named '(matplotlib|pandas|seaborn|numpy)'/);
-    tails.set(id, m ? '' : text.slice(-120)); if (m) say(`To install ${m[1]}, type this in the terminal: python3 -m pip install ${m[1]}`, true);
+    tails.set(id, m ? '' : text.slice(-120)); if (m) say(`${m[1]} isn’t installed yet. Click the robot to install it, or press Shift+Cmd+P and choose Install a Python Library.`, true);
   });
   ctx.on('termExit', id => tails.delete(id));
   ctx.on('changed', () => { for (const v of views.values()) v.refresh(); });
