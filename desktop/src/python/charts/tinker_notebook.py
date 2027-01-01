@@ -3,6 +3,7 @@ one line of JSON each, so whatever the cells print can't be mistaken for them.""
 import ast
 import base64
 import builtins
+import collections
 import io
 import json
 import linecache
@@ -12,6 +13,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import threading
 import time
 import traceback
 import types
@@ -20,9 +22,36 @@ _in = _out = None
 _me = os.path.abspath(__file__)
 
 
+# Everything Tinker is told goes through this line, and only the thread below writes it. So a cell that prints in a loop sends
+# a few big pieces instead of thousands of small ones, and stopping a cell never cuts a message in half.
+_line, _wake, _idle = collections.deque(), threading.Event(), threading.Event()
+_MOST = 300_000      # characters one cell may print
+_said = 0
+
+
 def _send(**what):
-    _out.write(json.dumps(what) + '\n')
-    _out.flush()
+    _idle.clear()
+    _line.append(what)
+    _wake.set()
+
+
+def _writer():
+    while True:
+        _wake.wait()
+        _wake.clear()
+        while _line:
+            what = _line.popleft()
+            if what['e'] == 'out':
+                parts = [what['text']]
+                while _line and _line[0]['e'] == 'out' and _line[0]['name'] == what['name']:
+                    parts.append(_line.popleft()['text'])
+                what['text'] = ''.join(parts)
+            _out.write(json.dumps(what) + '\n')
+            _out.flush()
+            if what['e'] == 'out' and not _line:
+                time.sleep(.03)
+        if not _line:
+            _idle.set()
 
 
 class _Said(io.TextIOBase):
@@ -35,7 +64,11 @@ class _Said(io.TextIOBase):
     def write(self, text):
         if not isinstance(text, str):
             raise TypeError('write() argument must be str, not ' + type(text).__name__)
-        if text:
+        global _said
+        if text and _said < _MOST:
+            _said += len(text)
+            if _said >= _MOST:
+                text = text[:5000] + '\nThere was more, which Tinker left out.\n'
             _send(e='out', name=self._name, text=text.encode('utf-8', 'replace').decode('utf-8'))
         return len(text)
 
@@ -208,10 +241,11 @@ def _run(number, code, space):
 
 
 def main():
-    global _in, _out
+    global _in, _out, _said
     _in, _out = open(3, encoding='utf-8'), open(4, 'w', encoding='utf-8')
     for n in (3, 4):
         os.set_inheritable(n, False)
+    threading.Thread(target=_writer, daemon=True).start()
     main = types.ModuleType('__main__')
     main.__dict__.update(display=display, __tinker_command__=_command, __builtins__=builtins)
     sys.modules['__main__'] = main
@@ -225,7 +259,7 @@ def main():
         ask = json.loads(line)
         if 'code' not in ask:
             continue
-        fine = False
+        fine, _said = False, 0
         try:
             signal.signal(signal.SIGINT, signal.default_int_handler)
             fine = _run(ask['number'], ask['code'], main.__dict__)
@@ -234,6 +268,7 @@ def main():
         finally:
             signal.signal(signal.SIGINT, signal.SIG_IGN)
         _send(e='done', cell=ask['cell'], fine=fine)
+    _idle.wait(2)
 
 
 if __name__ == '__main__':

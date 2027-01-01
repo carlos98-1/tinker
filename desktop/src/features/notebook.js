@@ -23,7 +23,7 @@ export default ctx => {
   const texts = new Set(); async function asText(path) { texts.add(path); if (ctx.docs.has('file:' + path)) { if (ctx.isDirty('file:' + path) && !await ctx.save('file:' + path)) return; ctx.drop('file:' + path); } await ctx.open(path, 0); }
 
   function make(path, key, nb, mtime) {
-    let cells = [], on = null, dirty = false, py = null, starting = null, count = 0, queue = [], now = null, removed = null;
+    let cells = [], on = null, dirty = false, py = null, starting = null, count = 0, queue = [], now = null, removed = null, last = null;
     const list = el('div', { className: 'n-list' }), status = el('span', { className: 'n-status', aria: { role: 'status' } });
     const undoDelete = button('Undo delete', 'Put the deleted cell back', () => { const r = removed; removed = null; undoDelete.hidden = true; put(r.cell, r.at); touched(); focus(r.cell); }, { hidden: true });
     const stopButton = button('Stop', 'Stop the cell that is running', () => { queue = []; if (py) send('nbStop', py.id); paint(); }), again = button('Start fresh', 'Forget all variables and start Python again', () => { end(); count = 0; say('Python will start again with nothing remembered.'); paint(); });
@@ -76,17 +76,17 @@ export default ctx => {
     }
     function pump() {
       if (now || !queue.length || !py) return paint();
-      const c = now = queue.shift(); c.state = 'busy'; c.outputs = []; c.raw.execution_count = ++count; outputs(c); touched(); paint(); send('nbRun', py.id, cells.indexOf(c), count, c.text);
+      const c = last = now = queue.shift(); c.state = 'busy'; c.outputs = []; c.raw.execution_count = ++count; outputs(c); touched(); paint(); send('nbRun', py.id, cells.indexOf(c), count, c.text);
     }
     function runAnd(c, fresh) { if (c.code) run(c); else read(c); const next = cells[cells.indexOf(c) + 1]; if (fresh || !next) add('code', c); else focus(next); }
-    const LONGEST = 300000;
+    const LONGEST = 400000;      // Python stops sending before this
     function heard(ev) {
-      const c = now;
+      const c = now || ev.e === 'out' && cells.includes(last) && last;      // a thread may still be printing after its cell is done
       if (ev.e === 'gone') { py = null; if (c) { c.outputs.push({ output_type: 'error', ename: 'Python stopped', evalue: '', traceback: ['Python stopped unexpectedly. It may have run out of memory.'] }); c.state = ''; outputs(c); } now = null; queue = []; for (const x of cells) x.state = ''; count = 0; return paint(); }
       if (!c) return;
       if (ev.e === 'out') {
         let o = c.outputs.at(-1); if (o?.output_type !== 'stream' || o.name !== ev.name) c.outputs.push(o = { output_type: 'stream', name: ev.name, text: '' });
-        if (o.text.length > LONGEST) return; o.text = settle(o.text + ev.text); if (o.text.length > LONGEST) o.text += '\nThere was more, which Tinker left out.\n'; later(c);
+        if (o.text.length > LONGEST) return; o.text = settle(o.text + ev.text); later(c);
       } else if (ev.e === 'show') { c.outputs.push({ output_type: 'display_data', data: ev.data, metadata: {} }); later(c); }
       else if (ev.e === 'result') { c.outputs.push({ output_type: 'execute_result', execution_count: c.raw.execution_count, data: ev.data, metadata: {} }); later(c); }
       else if (ev.e === 'error') { c.outputs.push({ output_type: 'error', ename: ev.name, evalue: ev.text, traceback: ev.lines }); later(c); if (ev.name !== 'KeyboardInterrupt') ctx.emit('crash', { name: ev.name, message: ev.text, lang: 'py', where: null }); }
@@ -148,13 +148,15 @@ export default ctx => {
       try { const next = JSON.parse(r.text); if (Array.isArray(next.cells)) { mtime = r.mtime; fill(next); } } catch {}
     }
     fill(nb);
-    return { node, end, changed, first: () => focus(cells[0]), saver: { dirty: () => dirty, save, print, run: () => on?.code ? run(on) : on && read(on) } };
+    // The file has a new name. Changes that aren't saved yet go with it.
+    async function moved(to) { const late = dirty; path = to; if (late) { mtime = 0; await save(); } }
+    return { node, end, changed, moved, first: () => focus(cells[0]), saver: { dirty: () => dirty, save, print, run: () => on?.code ? run(on) : on && read(on) } };
   }
 
   ctx.on('notebook', (id, ev) => runningBooks.get(id)?.heard(ev));
   ctx.on('changed', () => { for (const b of books.values()) b.changed(); });
   return {
     opens: path => isBook(path) && !texts.has(path) ? () => open(path) : null,
-    on: { closed(k) { texts.delete(k); }, renamed(to) { for (const p of [...books.keys()]) if (to(p) !== p) { const k = 'file:' + p; ctx.drop(k); ctx.open(to(p)); } }, folder() { for (const b of books.values()) b.end(); books.clear(); texts.clear(); } },
+    on: { closed(k) { texts.delete(k); }, async renamed(to) { for (const [p, b] of [...books]) if (to(p) !== p) { await b.moved(to(p)); ctx.drop('file:' + p); await ctx.open(to(p)); } }, folder() { for (const b of books.values()) b.end(); books.clear(); texts.clear(); } },
   };
 };

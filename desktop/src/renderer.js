@@ -566,7 +566,7 @@ const system = matchMedia('(prefers-color-scheme: dark)');
 const skin = () => pref('skin') || 'retro';
 function theme() {
   const s = skin(); document.documentElement.dataset.theme = s === 'system' ? (system.matches ? 'dark' : 'light') : s;
-  (s === 'retro' ? $('tools') : $('bar')).append($('debug'), $('run'));
+  (s === 'retro' ? $('tools') : $('bar')).append(...['watch', 'preview-button', 'debug', 'run'].map(id => document.getElementById(id)).filter(Boolean));
   for (const t of terms.values()) { t.x.options.theme = colours(); t.x.options.fontFamily = termFont(); t.fit.fit(); }
   editor.view.requestMeasure(); place(); drawTabs(); emit('theme');
 }
