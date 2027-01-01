@@ -3,6 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { schemaCompletionSource } from '@codemirror/lang-sql';
 import { diagram } from './diagram.js';
+import { designed, explained } from './sqlsteps.js';
 
 const isDb = p => /\.(db|db3|sqlite|sqlite3)$/i.test(p), isSql = p => /\.sql$/i.test(p), PRACTICE = '', STEP = 200;
 const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`, name = s => /^[A-Za-z_]\w*$/.test(s) ? s : '"' + s.replaceAll('"', '""') + '"';
@@ -42,7 +43,7 @@ export default ctx => {
     const pages = el('div', { className: 'db-main' }, ...(script ? [] : [box]), results, el('div', { className: 'db-chart', hidden: true }, chart.node, none)), chartBox = pages.lastChild;
     const tab = button('Diagram', 'Draw the tables and how they are linked', () => flip(chartBox.hidden)); tab.setAttribute('aria-pressed', 'false');
     const where = script && el('select', { aria: { label: 'Database to run in' }, onchange: () => { picked = where.value; ctx.pref('sqlin:' + ctx.folder + '/' + path, picked); say(picked ? `Press Run again to run it in ${picked}. It will change that file.` : 'Press Run again to run it in an empty practice database.'); } });
-    const node = el('div', { className: 'db' }, el('div', { className: 'db-bar' }, runButton, stop, ...(script ? [el('label', {}, 'Run in ', where)] : [button('Load a CSV…', 'Make a table from a CSV file in this project', loadCsv)]), el('span', { className: 'grow' }), tab), el('div', { className: 'db-body' }, list, pages));
+    const node = el('div', { className: 'db' }, el('div', { className: 'db-bar' }, runButton, stop, ...(script ? [el('label', {}, 'Run in ', where)] : [button('Explain', 'Show what each part of the SELECT at the cursor does', () => explain()), button('Load a CSV…', 'Make a table from a CSV file in this project', loadCsv)]), el('span', { className: 'grow' }), button('Check design', 'Look for missing keys and facts that are stored twice', check), tab), el('div', { className: 'db-body' }, list, pages));
     function flip(on) { chartBox.hidden = !on; results.hidden = on; box.hidden = on; tab.setAttribute('aria-pressed', String(on)); tab.textContent = on ? 'Results' : 'Diagram'; if (on) sketch(); }
 
     /* ---------- the tables ---------- */
@@ -66,6 +67,14 @@ export default ctx => {
       const form = el('form', { className: 'db-load', onsubmit: attempt(async e => { e.preventDefault(); const n = called.value.trim(); if (!n) return called.focus(); const r = await call('dbLoad', id, pick.value, n, first.checked); form.remove(); tables(r.schema); await run(`SELECT * FROM ${name(n)};`, true); say(`Loaded ${many(r.rows, 'row')} into ${n}.`); }) }, el('label', {}, 'File ', pick), el('label', {}, 'Table name ', called), el('label', {}, first, ' First row has the names'), el('button', { type: 'submit', className: 'primary', textContent: 'Load' }), button('Cancel', '', () => form.remove(), { type: 'button' }));
       pages.querySelector('.db-load')?.remove(); flip(false); pages.prepend(form); called.focus(); called.select();
     }
+
+    /* ---------- explaining ---------- */
+    async function slowly(go) { if (busy) return say('A query is still running.'); if (!id) return say('Press Run first.'); flip(false); busy = true; runButton.disabled = true; const slow = setTimeout(() => { stop.hidden = false; }, 400); queryAt++; try { const n = await go(); if (!closed) { results.replaceChildren(n); results.scrollTop = 0; } } catch (e) { if (!closed) results.replaceChildren(el('p', { className: 'db-bad', textContent: e.message })); } finally { clearTimeout(slow); busy = false; runButton.disabled = false; stop.hidden = true; } }
+    const explain = sql => {
+      let text = sql, line = 1, from = 0; if (sql === undefined) { const s = view.state.selection.main; text = s.empty ? view.state.doc.toString() : view.state.sliceDoc(s.from, s.to); line = s.empty ? view.state.doc.lineAt(s.head).number : 1; from = s.empty ? 1 : view.state.doc.lineAt(s.from).number; } if (!text.trim()) return say('Write a SELECT first, then press Explain.');
+      return slowly(async () => explained(ctx, await call('dbExplain', id, text, line), sql === undefined ? button('Back to the results', 'Run it', () => run()) : button('Back to the results', 'Run it again', () => script ? run() : run(sql, true)), from));
+    };
+    const check = () => slowly(async () => designed(ctx, await call('dbDesign', id)));
 
     /* ---------- running ---------- */
     async function run(sql, quiet) {
@@ -100,7 +109,7 @@ export default ctx => {
       function add() { body.append(...r.rows.slice(at, at + STEP).map(row => el('tr', {}, ...row.map(v => el('td', { className: v === null ? 'null' : typeof v === 'number' || typeof v.big === 'string' ? 'num' : '', textContent: text(v), title: typeof v === 'string' && v.length > 60 ? v.slice(0, 2000) : '' }))))); at = Math.min(r.rows.length, at + STEP); more.hidden = at >= r.rows.length; more.textContent = `Show more (${(r.rows.length - at).toLocaleString('en-GB')} left)`; }
       add(); const reads = /^(SELECT|WITH|VALUES|SHOW|DESC|DESCRIBE|PRAGMA)/.test(r.word);
       return el('section', { className: 'db-grid' }, el('header', {}, el('span', { textContent: `${r.more ? 'The first ' : ''}${many(r.rows.length, 'row')}${r.ms > 1000 ? ` in ${(r.ms / 1000).toFixed(1)} seconds` : ''}` }), el('code', { textContent: r.sql.replace(/\s+/g, ' ').slice(0, 90), title: r.sql.slice(0, 2000) }), el('span', { className: 'grow' }),
-        button('Copy', 'Copy these rows, ready to paste into a spreadsheet', () => { send('copyText', [r.columns, ...r.rows.map(x => x.map(v => v === null ? '' : text(v).replace(/[\t\n\r]+/g, ' ')))].map(x => x.join('\t')).join('\n')); say(`Copied ${many(r.rows.length, 'row')}.`); }), ...(reads ? [button('Save as CSV…', 'Save every row to a file', async () => { const s = await call('dbSave', id, r.sql, r.sql.match(/\bfrom\s+"?(\w+)/i)?.[1] || 'results'); if (s) say(`Saved ${many(s.rows, 'row')} to ${s.name}.`); })] : [])),
+        button('Copy', 'Copy these rows, ready to paste into a spreadsheet', () => { send('copyText', [r.columns, ...r.rows.map(x => x.map(v => v === null ? '' : text(v).replace(/[\t\n\r]+/g, ' ')))].map(x => x.join('\t')).join('\n')); say(`Copied ${many(r.rows.length, 'row')}.`); }), ...(/^(SELECT|WITH)/.test(r.word) ? [button('Explain', 'Show what each part of this query does', () => explain(r.sql))] : []), ...(reads ? [button('Save as CSV…', 'Save every row to a file', async () => { const s = await call('dbSave', id, r.sql, r.sql.match(/\bfrom\s+"?(\w+)/i)?.[1] || 'results'); if (s) say(`Saved ${many(s.rows, 'row')} to ${s.name}.`); })] : [])),
         el('div', { className: 'db-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...r.columns.map(c => el('th', { textContent: c })))), body)), more);
     }
 

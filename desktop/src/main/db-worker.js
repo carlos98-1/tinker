@@ -1,6 +1,7 @@
 // One database, in a program of its own, so a query that never ends can be stopped. SQLite itself comes with the app.
 import { DatabaseSync, constants } from 'node:sqlite';
 import fs from 'node:fs';
+import { explain as steps } from '../sqlparts.js';
 import { Table } from './table.js';
 
 const MOST = 5000; let db = null, file = null, made = '', tidying = false;
@@ -88,6 +89,48 @@ function run(text) {
   }
   return { results, schema: schema(), open: db.isTransaction };
 }
+// What a SELECT does, a clause at a time. Nothing can be changed while this runs.
+function explain(text, line) {
+  fresh(); const found = split(text), s = found.filter(s => s.line <= line).at(-1) || found[0]; if (!s) throw new Error('Write a SELECT first.');
+  const rows = (sql, most) => { const q = db.prepare(sql), out = []; for (const r of q.iterate()) { if (out.length === most) break; out.push(Array.from(r, plain)); } return { columns: q.columns().map(c => c.name), rows: out }; };
+  db.exec('PRAGMA query_only = 1');
+  try {
+    try { if (/^(select|with)\b/i.test(s.sql)) rows(s.sql, 1); } catch (e) { return { sql: s.sql, line: s.line, error: e.message, hint: hint(e.message, s.sql) }; }
+    let r = null; try { r = steps(s.sql, { run: rows, count: (before, sql) => one(`${before}SELECT count(*) FROM (SELECT 1 FROM (${sql}) LIMIT 1000001)`) }); } catch (e) { console.error(e.message); return { sql: s.sql, line: s.line, lost: true }; }
+    return { sql: s.sql, line: s.line, steps: r?.steps };
+  } finally { db.exec('PRAGMA query_only = 0'); }
+}
+// Things in the tables that a marker would ask about: keys, lists in one cell, and facts that are stored again and again.
+function design() {
+  fresh(); const tables = schema().filter(t => t.type === 'table' && !t.broken), out = [], say = (table, rule, what, fix) => out.push({ table, rule, what, fix }), names = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
+  for (const t of tables) {
+    const key = t.columns.filter(c => c.key).map(c => c.name), rest = t.columns.filter(c => !c.key).slice(0, 40).map(c => c.name), from = q(t.name), n = t.rows ?? Infinity;
+    if (!key.length) { const good = n > 1 && n < 2e5 ? t.columns.slice(0, 40).find(c => one(`SELECT count(DISTINCT ${q(c.name)}) FROM ${from}`) === n) : null; say(t.name, 'Key', `${t.name} has no primary key, so two rows could be exactly the same.`, good ? `Every ${good.name} is different so far, so it might do.` : 'Choose the column, or columns together, that pick out one row.'); }
+    const sets = new Map(); for (const c of t.columns) { const m = /^(.*?[a-z])_?(\d{1,2})$/i.exec(c.name); if (m) sets.set(m[1].toLowerCase(), [...(sets.get(m[1].toLowerCase()) || []), c.name]); }
+    for (const l of sets.values()) if (l.length > 1) say(t.name, '1NF', `${names(l)} hold the same kind of thing in several columns.`, 'Put them in a table of their own, one to a row, with a foreign key back to this one.');
+    for (const c of t.columns.slice(0, 40)) {
+      const p = tables.find(o => o !== t && o.columns.filter(x => x.key).length === 1 && (() => { const k = o.columns.find(x => x.key).name.toLowerCase(), m = c.name.toLowerCase(), one = o.name.toLowerCase(), less = one.replace(/s$/, ''); return m === k && k !== 'id' && k !== 'name' || [one, less].some(w => m === w + '_' + k || m === w + k || m === w + '_id'); })());
+      if (p && !t.links.some(l => l.from.some(f => f.toLowerCase() === c.name.toLowerCase())) && !(key.length === 1 && c.key && p.columns.find(x => x.key).name.toLowerCase() === c.name.toLowerCase())) say(t.name, 'Link', `${c.name} looks like it points at ${p.name}, but there is no foreign key.`, `Add REFERENCES ${p.name} (${p.columns.find(x => x.key).name}) to it, so it can only hold values that exist there.`);
+    }
+    if (n < 3 || n > 2e5) continue;
+    for (const c of t.columns.slice(0, 40)) {
+      const cells = all(`SELECT DISTINCT ${q(c.name)} FROM ${from} WHERE typeof(${q(c.name)}) = 'text' AND (${q(c.name)} LIKE '%,%' OR ${q(c.name)} LIKE '%;%') LIMIT 200`).map(r => r[0]), lists = cells.filter(v => v.length < 300 && v.split(/[,;]/).every(x => x.trim() && x.trim().length < 30 && x.trim().split(/\s+/).length < 4)), seen = new Map();
+      for (const v of lists) for (const x of new Set(v.split(/[,;]/).map(x => x.trim().toLowerCase()))) seen.set(x, (seen.get(x) || 0) + 1); const again = [...seen].filter(([, k]) => k > 1).length;
+      if (lists.length > 1 && again && !/addr|name|title|desc|note|comment/i.test(c.name)) say(t.name, '1NF', `${c.name} holds lists, such as “${lists[0]}”. Each cell should hold one value.`, 'Put them in a table of their own, one to a row. Then you can search, count and join them.');
+    }
+    // A decides B when every A that turns up more than once always has the same B.
+    const links = new Set(t.links.flatMap(l => l.from.map(f => f.toLowerCase()))), score = c => (links.has(c.toLowerCase()) ? 0 : /(id|code|no|num|number|ref)$/i.test(c) ? 1 : 2), maybe = [...(key.length > 1 ? key : []), ...rest.filter(c => !/real|floa|doub|dec/i.test(t.columns.find(x => x.name === c).type))].sort((a, b) => score(a) - score(b)), decides = new Map();
+    for (const a of maybe) {
+      const A = q(a), others = rest.filter(b => b !== a); if (!others.length || one(`SELECT count(*) FROM (SELECT 1 FROM ${from} WHERE ${A} IS NOT NULL GROUP BY ${A} HAVING count(*) > 1 LIMIT 2)`) < 2) continue;
+      const r = db.prepare(`SELECT ${others.map((b, i) => `max(d${i}), count(DISTINCT v${i})`).join(', ')} FROM (SELECT ${others.map((b, i) => `count(DISTINCT ${q(b)}) + (count(${q(b)}) < count(*)) AS d${i}, min(${q(b)}) AS v${i}`).join(', ')} FROM ${from} WHERE ${A} IS NOT NULL GROUP BY ${A} HAVING count(*) > 1)`).get();
+      decides.set(a, others.filter((b, i) => Number(r[i * 2]) === 1 && Number(r[i * 2 + 1]) > 1));
+    }
+    const told = new Set();
+    for (const a of maybe) { const d = (decides.get(a) || []).filter(b => !told.has(b) && !(told.has(a))); if (!d.length) continue; d.forEach(b => told.add(b)); told.add(a); const part = key.length > 1 && key.includes(a), to = t.links.find(l => l.from.length === 1 && l.from[0].toLowerCase() === a.toLowerCase())?.to;
+      say(t.name, part ? '2NF' : '3NF', `In these rows, each ${a} always has the same ${names(d)}, so ${d.length > 1 ? 'they are' : 'it is'} stored again and again.${part ? ` ${a} is only part of the key (${key.join(', ')}).` : ` ${a} isn’t the key.`}`, to ? `If that is always true, ${names(d)} belong${d.length > 1 ? '' : 's'} in ${to}.` : `If that is always true, move ${names([a, ...d])} to a table of their own and keep only ${a} here.`); }
+  }
+  return { found: out, tables: tables.length, thin: tables.filter(t => (t.rows ?? 9) < 6).map(t => t.name) };
+}
 function load(path, name, header) {
   fresh(); const t = new Table(fs.readFileSync(path), { tsv: /\.tsv$/i.test(path), header }), { columns } = t.info(), n = t.count, top = t.header ? 1 : 0, at = (r, c) => t.cell(r + top, c) ?? '', used = new Set();
   if (!columns.length) throw new Error('That file is empty.');
@@ -108,5 +151,5 @@ function save(sql, to) {
   try { for (const row of s.iterate()) { text += Array.from(row, cell).join(',') + '\n'; n++; if (text.length > 1e6) { fs.writeSync(f, text); text = ''; } } fs.writeSync(f, text); } finally { fs.closeSync(f); }
   return n;
 }
-const ops = { open: p => { open(p); return schema(); }, schema, run, load, save };
+const ops = { open: p => { open(p); return schema(); }, schema, run, load, save, explain, design };
 process.parentPort?.on('message', ({ data: [id, op, args] }) => { try { process.parentPort.postMessage([id, ops[op](...args)]); } catch (e) { process.parentPort.postMessage([id, null, e.message || String(e)]); } });

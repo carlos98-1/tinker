@@ -22,6 +22,7 @@ export default m => {
     api: {
       async dbOpen(rel) { const id = ++count, d = { file: rel == null ? null : m.inside(rel) }; all.set(id, d); try { return { id, schema: await ask(d, 'open', d.file) }; } catch (e) { close(id); throw e; } },
       dbSchema: id => ask(get(id), 'schema'),
+      dbExplain: (id, sql, line) => ask(get(id), 'explain', String(sql), Number(line) || 1), dbDesign: id => ask(get(id), 'design'),
       dbRun: (id, sql) => ask(get(id), 'run', String(sql)),
       dbLoad: (id, rel, name, header) => ask(get(id), 'load', m.inside(rel), String(name), !!header),
       async dbSave(id, sql, name) {

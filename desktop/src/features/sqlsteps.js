@@ -1,0 +1,44 @@
+// Shows a SELECT one clause at a time, in the order the database works, and what Check Design found.
+const many = (n, w) => n > 1e6 ? `over a million ${w}s` : `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`, list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+const words = s => {
+  const gone = s.before - s.after, out = [];
+  switch (s.kind) {
+    case 'from': return [`Starts with every row of ${s.name}.`];
+    case 'join': {
+      const left = /LEFT/.test(s.how), right = /RIGHT/.test(s.how), full = /FULL/.test(s.how), natural = /NATURAL/.test(s.how);
+      if (!s.on && !natural) { out.push(`Nothing says which rows belong together, so every row is paired with every row of ${s.name}: ${s.before.toLocaleString('en-GB')} × ${s.other.toLocaleString('en-GB')}.`); if (!/CROSS/.test(s.how)) out.push(s.how === ',' ? 'A WHERE after this has to pick out the real pairs. JOIN … ON does both at once and is harder to get wrong.' : 'Add ON to say how the rows match, unless you want every pair.'); return out; }
+      out.push(`Puts each row next to the rows of ${s.name} that match it${natural ? ' in every column the two share' : ''}.`);
+      if (full) out.push('Rows with no match on either side stay, with NULL in the empty columns.'); else if (left) out.push(`Rows with no match in ${s.name} stay, with NULL in its columns.`); else if (right) out.push(`Rows of ${s.name} with no match stay, with NULL in the other columns.`); else out.push('Rows with no match are left out.');
+      if (s.after > s.before) out.push('There are more rows than before, because some rows matched more than once.'); return out;
+    }
+    case 'where': out.push(gone ? `Keeps the rows where this is true. ${many(gone, 'row')} dropped, shown crossed out.` : 'Keeps the rows where this is true. Here that is all of them.'); if (/(=|<>|!=)\s*NULL\b/i.test(s.code)) out.push('Nothing is ever equal to NULL, not even NULL. Use IS NULL or IS NOT NULL.'); else if (gone) out.push('A comparison with NULL counts as not true, so those rows go too.'); return out;
+    case 'group': return [`Puts rows with the same ${list(s.keys)} together, which makes ${many(s.after, 'group')}. From here on, each group is one row.`];
+    case 'all': return [`There is no GROUP BY, so all ${many(s.before, 'row')} are treated as one group and give one row.`];
+    case 'having': return [gone ? `Keeps the groups where this is true. ${many(gone, 'group')} dropped.` : 'Keeps the groups where this is true. Here that is all of them.', 'WHERE tests rows before they are grouped. HAVING tests the groups.'];
+    case 'select': out.push(s.star ? 'Keeps every column.' : s.adds.length ? 'Works out the columns you asked for, once for each group.' : 'Keeps only the columns you asked for.'); if (s.windows) out.push('OVER looks across the rows without putting them together, so no rows are lost.'); if (s.loose.length) out.push(`${list(s.loose)} ${s.loose.length === 1 ? 'isn’t' : 'aren’t'} in GROUP BY or inside something like COUNT. SQLite shows the value from one row of the group, and most other databases refuse.`); return out;
+    case 'distinct': return [gone ? `Removes rows that are exactly the same as another: ${many(gone, 'row')} gone.` : 'Removes rows that are exactly the same as another. There were none.'];
+    case 'union': return [{ UNION: 'Puts the two results together and removes repeats.', 'UNION ALL': 'Puts the two results together and keeps repeats.', INTERSECT: 'Keeps only the rows that are in both results.', EXCEPT: 'Keeps the rows of the first result that aren’t in the second.' }[s.how] || ''];
+    case 'order': return ['Sorts the rows. It happens this late, so it can use names made in SELECT.'];
+    case 'limit': return [s.offset ? `Skips the first ${s.offset}, then keeps what fits.` : 'Keeps the first rows and drops the rest.', ...(s.ordered ? [] : ['There is no ORDER BY, so which rows come first isn’t promised.'])];
+  } return out;
+};
+function grid(el, s) {
+  const text = v => v === null ? 'NULL' : typeof v !== 'object' ? String(v) : v.big ?? many(v.bytes, 'byte'); let band = 0, was; if (!s.columns.length || !s.rows.length) return [];
+  return [el('div', { className: 'db-scroll sq-rows', tabIndex: 0, aria: { label: 'The rows after this step' } }, el('table', {}, el('thead', {}, el('tr', {}, ...s.columns.map(c => el('th', { textContent: c })))), el('tbody', {}, ...s.rows.map((r, i) => { if (s.band && s.band[i] !== was) { was = s.band[i]; band++; } const out = s.keep && !s.keep[i]; return el('tr', { className: (out ? 'sq-out' : '') + (s.band ? band % 2 ? ' sq-a' : ' sq-b' : '') + (s.band && i && s.band[i] !== s.band[i - 1] ? ' sq-new' : ''), title: out ? 'Dropped' : '' }, ...r.map(v => el('td', { className: v === null ? 'null' : typeof v === 'number' ? 'num' : '', textContent: text(v) }))); })))), ...((s.keep ? s.before : s.band ? s.before : s.after) > s.rows.length ? [el('small', { className: 'sq-more', textContent: `The first ${s.rows.length} rows are shown.` })] : [])];
+}
+export function explained({ el }, r, back, from) {
+  const top = el('header', { className: 'sq-top' }, el('b', { textContent: 'What this query does' }), el('code', { textContent: r.sql.replace(/\s+/g, ' ').slice(0, 160), title: r.sql.slice(0, 2000) }), el('span', { className: 'grow' }), back);
+  if (r.error) return el('div', { className: 'sq' }, top, el('div', { className: 'db-error' }, el('div', {}, el('b', { textContent: (from ? `Line ${r.line + from - 1}: ` : '') + r.error }), ...(r.hint ? [el('p', { textContent: r.hint })] : []))));
+  if (r.lost) return el('div', { className: 'sq' }, top, el('p', { textContent: 'This query runs, but Tinker couldn’t split it into steps. Try a simpler version of it.' }));
+  if (!r.steps) return el('div', { className: 'sq' }, top, el('p', { textContent: 'Explain works on SELECT. Put the cursor in one, then press it again.' }));
+  const lost = r.steps.find(s => s.after === 0 && s.before !== 0 && !s.part || s.after === 0 && s.before !== 0);
+  return el('div', { className: 'sq' }, top, el('p', { className: 'sq-dim', textContent: 'You write SELECT first, but the database works in this order.' }), ...r.steps.map((s, i) => el('section', { className: 'sq-step' + (s === lost ? ' sq-lost' : '') }, el('div', { className: 'sq-n', textContent: i + 1 }), el('div', { className: 'sq-in' },
+    el('div', { className: 'sq-head' }, el('code', { textContent: s.code || 'All rows together' }), ...(s.part ? [el('small', { textContent: `query ${s.part}` })] : []), el('span', { className: 'grow' }), el('span', { className: 'sq-count', textContent: s.kind === 'from' || s.before === null || s.kind === 'union' ? many(s.after, 'row') : s.kind === 'group' ? `${many(s.before, 'row')} → ${many(s.after, 'group')}` : s.kind === 'having' ? `${many(s.before, 'group')} → ${many(s.after, 'group')}` : s.before === s.after ? many(s.after, 'row') : `${many(s.before, 'row')} → ${many(s.after, 'row')}` })),
+    ...words(s).map(t => el('p', { textContent: t })), ...(s === lost ? [el('p', { className: 'sq-bad', textContent: 'This is where the last rows went. Look here if you expected some results.' })] : []), ...grid(el, s)))));
+}
+const RULES = { Key: 'Key', Link: 'Foreign key', '1NF': '1NF', '2NF': '2NF', '3NF': '3NF' }, WHY = { '1NF': 'First normal form: one value in each cell, and no repeating columns.', '2NF': 'Second normal form: every other column depends on the whole key, not just part of it.', '3NF': 'Third normal form: columns depend on the key, not on each other.' };
+export function designed({ el }, r) {
+  const used = new Set(r.found.map(f => f.rule)); return el('div', { className: 'sq' }, el('header', { className: 'sq-top' }, el('b', { textContent: 'Check design' }), el('span', { textContent: r.found.length ? many(r.found.length, 'thing') + ' to look at' : '' })),
+    ...(!r.tables ? [el('p', { textContent: 'There are no tables to check yet.' })] : r.found.length ? r.found.map(f => el('section', { className: 'sq-step' }, el('div', { className: 'sq-rule', textContent: RULES[f.rule] }), el('div', { className: 'sq-in' }, el('b', { textContent: f.table }), el('p', { textContent: f.what }), el('p', { className: 'sq-fix', textContent: f.fix })))) : [el('p', { textContent: 'Nothing stands out. Tinker looked for missing keys and links, lists in one cell, numbered columns, and facts stored more than once.' })]),
+    ...Object.entries(WHY).filter(([k]) => used.has(k)).map(([, t]) => el('p', { className: 'sq-dim', textContent: t })), ...(r.tables ? [el('p', { className: 'sq-dim', textContent: `2NF and 3NF are judged from the rows you have, so you decide whether a pattern is always true.${r.thin.length ? ` ${list(r.thin.slice(0, 4))} ${r.thin.length === 1 ? 'has' : 'have'} very few rows, so Tinker may have missed something there.` : ''}` })] : []));
+}

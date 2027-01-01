@@ -26,4 +26,5 @@ import packages from './packages.js';
 import handin from './handin.js';
 import speed from './speed.js';
 import revise from './revise.js';
-export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes, preview, packages, handin, speed, revise];
+import search from './search.js';
+export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes, preview, packages, handin, speed, revise, search];
