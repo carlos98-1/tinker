@@ -1,7 +1,7 @@
 // Hand In as ZIP: a list of what goes in, to tick and untick, and what was left out with the reason. And the to-do list.
 export default ctx => {
   const { el, call, say, attempt } = ctx, KEY = 'handin', TODOS = 'todos'; let refresh = null, look = null;
-  const size = n => n < 1000 ? n + ' bytes' : n < 1e6 ? Math.round(n / 1000) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
+  const size = n => n === 1 ? '1 byte' : n < 1000 ? n + ' bytes' : n < 1e6 ? Math.round(n / 1000) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
 
   const handin = attempt(async () => {
     await ctx.saveAll(); if (ctx.tabs.some(k => ctx.isDirty(k))) return say('Some files aren’t saved yet. Save them first, so the ZIP has your latest work.', true);
@@ -9,7 +9,7 @@ export default ctx => {
     const untick = new Set(), add = new Set(); let plan = { files: [], left: [] };
     const name = el('input', { type: 'text', className: 'z-name', aria: { label: 'Name of the ZIP' }, maxLength: 120 }), go = el('button', { className: 'primary', textContent: 'Save ZIP…' }), total = el('p', { className: 'z-total', role: 'status' }), ins = el('div', { className: 'z-list' }), outs = el('div', { className: 'z-list' }), head = el('h2', { textContent: 'Left out' }), done = el('p', { className: 'z-done', hidden: true });
     const chosen = () => [...plan.files.filter(f => !untick.has(f.path)), ...plan.left.filter(f => add.has(f.path))];
-    const count = () => { const c = chosen(), n = c.reduce((a, f) => a + f.size, 0); total.textContent = `${c.length} ${c.length === 1 ? 'file' : 'files'}, ${size(n)}` + (plan.more ? '. Only the first 5,000 files are listed.' : ''); go.disabled = !c.length; };
+    const count = () => { const c = chosen(), n = c.reduce((a, f) => a + f.size, 0); total.textContent = `${c.length.toLocaleString('en-GB')} ${c.length === 1 ? 'file' : 'files'}, ${size(n)}` + (plan.more ? '. Only the first 5,000 files are listed.' : ''); go.disabled = !c.length; };
     const row = (f, set, on) => { const b = el('input', { type: 'checkbox', checked: on, onchange: () => { if (b.checked === (set === add)) set.add(f.path); else set.delete(f.path); count(); } }); return el('label', {}, b, el('span', { className: 'z-path', textContent: f.path }), el('span', { className: 'z-why', textContent: f.why || size(f.size) })); };
     refresh = attempt(async () => {
       plan = await call('handinList'); if (!name.value) name.value = plan.name; ins.replaceChildren(...plan.files.map(f => row(f, untick, !untick.has(f.path)))); if (!plan.files.length) ins.append(el('p', { className: 'z-why', textContent: 'There are no files here yet.' }));

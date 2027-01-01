@@ -1,7 +1,7 @@
 {
   "name": "tinker-desktop",
   "productName": "Tinker",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "private": true,
   "description": "Tinker for Mac: a code editor with real folders, a terminal, Git and debugging",
   "scripts": {
@@ -18,6 +18,7 @@
     "Hand In as ZIP, in the File menu, packs your project and leaves out junk and password files",
     "To-Do List, in the Go menu, gathers the TODO comments in your code",
     "When a program needs a library such as pandas, the robot can install it for you",
-    "Fixed: the Git tab could show the last folder’s changes after opening another"
+    "Fixed: the Git tab could show the last folder’s changes after opening another",
+    "Links between your notes work in previews, notebooks and flashcards"
   ]
 }

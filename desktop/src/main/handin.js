@@ -9,7 +9,7 @@ import { PRIVATE } from './history.js';
 const squash = promisify(deflateRaw), MOST = 5000, BYTES = 500e6;
 const FOLDERS = { '.git': 'Git’s own records', node_modules: 'downloaded libraries', venv: 'installed libraries', '.venv': 'installed libraries', env: 'installed libraries', __pycache__: 'made by Python', '.pytest_cache': 'made by Python', '.mypy_cache': 'made by Python', '.ipynb_checkpoints': 'made by Jupyter', '.idea': 'editor settings', '.vscode': 'editor settings', '.gradle': 'made by Gradle', __MACOSX: 'made by macOS' };
 const BUILT = new Set(['out', 'target', 'build', 'bin', 'dist']);      // only left out where there's Java or a build file beside them
-const junk = name => /^(\.DS_Store|Thumbs\.db|desktop\.ini|\._.*)$/i.test(name) ? 'made by the computer' : /\.(class|pyc|pyo)$/i.test(name) ? 'made from your code' : /(~|\.swp|\.tmp)$/i.test(name) ? 'a leftover copy' : '';
+const junk = name => /^(\.DS_Store|Thumbs\.db|desktop\.ini|\._.*)$/i.test(name) ? 'made by the computer' : /\.(class|pyc|pyo)$/i.test(name) ? 'made from your code' : /(~|\.swp|\.tmp)$/i.test(name) ? 'a leftover copy'  : /\.zip$/i.test(name) ? 'already a ZIP, maybe an old hand-in' : '';
 
 // The ZIP format, as far as a hand-in needs it.
 async function pack(files, top, read) {

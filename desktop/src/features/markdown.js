@@ -19,6 +19,7 @@ export function safe(html, files = false) {
         if (/^data:image\/(png|jpeg|gif|webp);base64,/.test(src)) e.src = src; else if (files && src && !/^([a-z][\w+.-]*:|\/|#)/i.test(src)) e.dataset.file = src; else { b.append(e.alt ? `[Picture: ${e.alt}]` : '[Picture]'); continue; }
       }
       if (n.tagName === 'A' && /^(https?:|mailto:)/i.test(href)) { e.href = href; e.target = '_blank'; e.title = href; }
+      else if (n.tagName === 'A' && href && !/^([a-z][\w+.-]*:|[/\\]{1,2})/i.test(href.replace(/[\0-\x20]/g, ''))) { e.dataset.to = href; e.tabIndex = 0; e.setAttribute('role', 'link'); e.title = href; }      // another file in the project, or a heading: see `links`
       for (const k of ['colspan', 'rowspan']) if (/^\d{1,3}$/.test(n.getAttribute(k) || '')) e.setAttribute(k, n.getAttribute(k));
       const code = n.tagName === 'CODE' && n.className.match(/language-(\w+)/)?.[1]; if (code) e.dataset.code = code.toLowerCase(); if (/^T[HD]$/.test(n.tagName) && /^(left|right|center)$/.test(n.getAttribute('align') || '')) e.style.textAlign = n.getAttribute('align');
       copy(n, e); b.append(e);
@@ -62,3 +63,14 @@ export const painter = ctx => (code, ext, line) => {
 // Where a picture named in `path` is, from the top of the project.
 export const from = (path, name) => { const out = path.split('/').slice(0, -1); for (const p of decodeURIComponent(name.split(/[?#]/)[0]).split('/')) { if (p === '..') out.pop(); else if (p && p !== '.') out.push(p); } return out.join('/'); };
 export const pictures = (ctx, path) => async name => (await ctx.call('picture', from(path, name))).url;
+// Makes links to other files in the project, and to headings, work inside `node`.
+const slug = t => t.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+export const links = (ctx, node, path) => {
+  const go = ctx.attempt(async to => {
+    const [name, part] = to.split('#'), here = typeof path === 'function' ? path() : path; let p; try { p = name ? from(here, name) : here; } catch { p = name; }
+    if (name && p !== here) { if (!await ctx.call('exists', p).catch(() => false)) return ctx.say(`There is no ${p} in this folder.`, true); return ctx.open(p); }
+    if (part) { let want; try { want = decodeURIComponent(part); } catch { want = part; } const h = [...node.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(h => slug(h.textContent) === slug(want)); if (h) h.scrollIntoView({ block: 'start' }); else ctx.say(`There is no heading called ${want} here.`, true); }
+  });
+  const at = e => e.target.closest?.('a[data-to]');
+  node.addEventListener('click', e => { const a = at(e); if (a) { e.preventDefault(); e.stopPropagation(); go(a.dataset.to); } }); node.addEventListener('keydown', e => { const a = e.key === 'Enter' && at(e); if (a) { e.preventDefault(); e.stopPropagation(); go(a.dataset.to); } });
+};

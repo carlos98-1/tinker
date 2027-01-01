@@ -2,7 +2,7 @@
 Started as: python3 -m tinker_speed list|measure, with the question as JSON on standard input. The answer is one line of JSON."""
 import ast
 import builtins
-import inspect
+import copy
 import json
 import math
 import os
@@ -55,6 +55,41 @@ def load(path):
     return tree, main, lost
 
 
+def fresh(main):
+    """Gives a function that makes the file forget what earlier calls left behind: caches, lists and dictionaries, and default values."""
+    values, defaults, caches = [], [], []
+    for k, v in list(main.__dict__.items()):
+        if k.startswith('__'):
+            continue
+        if callable(getattr(v, 'cache_clear', None)):
+            caches.append(v)
+        f = getattr(v, '__wrapped__', v)
+        if isinstance(f, types.FunctionType) and f.__defaults__ and any(isinstance(d, (list, dict, set)) for d in f.__defaults__):
+            defaults.append((f, f.__defaults__))
+        try:
+            if isinstance(v, (list, dict, set)) and len(v) <= 10000 or v is None or type(v) in (int, float, str, bool, tuple):
+                values.append((k, v, copy.deepcopy(v)))
+        except Exception:
+            pass
+    first = [(f, copy.deepcopy(d)) for f, d in defaults]
+
+    def again():
+        for c in caches:
+            c.cache_clear()
+        for f, d in first:
+            f.__defaults__ = copy.deepcopy(d)
+        for k, v, was in values:
+            if isinstance(v, (list, dict, set)):          # the same object, in case something else holds it too
+                v.clear()
+                (v.extend if isinstance(v, list) else v.update)(copy.deepcopy(was))
+            main.__dict__[k] = v
+    return again
+
+
+class BadValue(Exception):
+    pass
+
+
 def make(kind, n, rng, fixed):
     if kind == 'list':
         return [rng.randrange(n * 10 + 1) for _ in range(n)]
@@ -66,7 +101,10 @@ def make(kind, n, rng, fixed):
         return ''.join(rng.choice(string.ascii_lowercase) for _ in range(n))
     if kind == 'missing':
         return -1
-    return ast.literal_eval(fixed)
+    try:
+        return ast.literal_eval(fixed.strip())
+    except Exception:
+        raise BadValue(fixed[:80]) from None
 
 
 def once(fn, path, args, count):
@@ -103,7 +141,7 @@ def measure(ask):
     fn = getattr(main, ask['name'], None)
     if not callable(fn):
         raise LookupError(ask['name'])
-    kinds = ask['args']
+    kinds, again = ask['args'], fresh(main)
     end = time.monotonic() + ALL
 
     def at(n, count=True):
@@ -111,6 +149,7 @@ def measure(ask):
         for t in range(trials):
             rng = random.Random(n * 31 + t)
             random.seed(t)
+            again()
             steps, secs = once(fn, path, [make(k['kind'], n, rng, k.get('fixed', '')) for k in kinds], count)
             total += steps if count else secs
         return total / trials
@@ -243,7 +282,7 @@ def main():
         try:
             box.append(answer(ask))
         except BaseException as e:
-            line = getattr(e, 'lineno', None)
+            line = e.lineno if isinstance(e, SyntaxError) and e.filename == ask['path'] else None
             tb = e.__traceback__
             while tb:
                 if tb.tb_frame.f_code.co_filename == os.path.realpath(ask['path']):

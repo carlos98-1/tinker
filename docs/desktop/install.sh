@@ -3,7 +3,7 @@
 # It downloads Electron (the engine VS Code also uses) from its official GitHub page, checks it, and adds Tinker to it.
 set -euo pipefail
 main() {
-  local from="${TINKER_FROM:-https://carlos98-1.github.io/tinker/desktop}" electron="45.8.3" app_sum="d38e81a692bfb8d117a54e0bc810573315ecddb737bc7ed7db1699578d6462c8" sum arch major
+  local from="${TINKER_FROM:-https://carlos98-1.github.io/tinker/desktop}" electron="45.8.3" app_sum="500fc5a84e3e0af5a34e0adec4b254fd318612a30b5d4aa18692406c8494f579" sum arch major
   stop() { echo; echo "Tinker was not installed: $1" >&2; exit 1; }
   [ "$(uname)" = Darwin ] || stop "this installer is for Macs."
   major="$(sw_vers -productVersion | cut -d. -f1)"; [ "$major" -ge 13 ] || stop "it needs macOS 13 or newer."
@@ -38,7 +38,7 @@ main() {
   set_key() { /usr/libexec/PlistBuddy -c "Set :$1 $2" "$plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$plist"; }
   set_key CFBundleName Tinker; set_key CFBundleDisplayName Tinker; set_key CFBundleExecutable Tinker
   set_key CFBundleIconFile tinker.icns; set_key CFBundleIdentifier io.github.carlos98-1.tinker
-  set_key CFBundleShortVersionString 1.9.0; set_key CFBundleVersion 1.9.0
+  set_key CFBundleShortVersionString 1.9.1; set_key CFBundleVersion 1.9.1
   /usr/libexec/PlistBuddy -c "Delete :ElectronAsarIntegrity" "$plist" 2>/dev/null || true
   # A signature made on this Mac. Apple silicon won't start an app without one.
   codesign --force --deep --sign - "$new" 2>/dev/null || stop "your Mac could not sign the app."

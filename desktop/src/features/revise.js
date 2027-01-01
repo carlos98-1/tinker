@@ -1,6 +1,6 @@
 // Revise: flashcards from the project's Markdown notes. A card is "Q: …" then "A: …", or "term :: meaning" on one line.
 // A card you knew comes back after 1, 3, 7, 16, then 35 days. One you didn't comes back in the same sitting.
-import { written, painter, pictures } from './markdown.js';
+import { links, written, painter, pictures } from './markdown.js';
 const DAYS = [0, 1, 3, 7, 16, 35], KEY = 'revise';
 export const cardsIn = (text, path) => {
   const out = [], lines = text.replace(/\r\n?/g, '\n').split('\n'); let card = null, side = '', fence = '';
@@ -21,6 +21,7 @@ export default ctx => {
     if (ctx.docs.has(KEY)) { ctx.show(KEY); return again(); }
     const store = 'cards:' + ctx.folder, from = ctx.cur()?.path, start = from && /\.(md|markdown)$/i.test(from) ? from : ''; let all = [], line = [], flipped = false, known = 0, seen = pref(store) || {};
     const which = el('select', { aria: { label: 'Which notes' }, onchange: () => load() }), left = el('span', { className: 'rv-left', role: 'status' }), card = el('div', { className: 'rv-card' }), foot = el('div', { className: 'rv-foot' }), node = el('div', { className: 'rv', tabIndex: 0 }, el('div', { className: 'dg-bar' }, which, left), el('div', { className: 'rv-in' }, card, foot));
+    links(ctx, card, () => line[0]?.path || '');
     const show = (text, path) => el('div', { className: 'n-read' }, ...written(text, { load: pictures(ctx, path), paint }).childNodes), days = n => n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`, due = c => (seen[c.id]?.due ?? 0) <= today();
     function answer(knew) {
       const c = line.shift(); if (!c) return; if (!c.again || !knew) { const was = seen[c.id]?.box || 0, box = knew ? Math.min(5, was + 1) : 0; seen = { ...(pref(store) || {}), [c.id]: { box, due: today() + DAYS[box] } }; }

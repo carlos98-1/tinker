@@ -1,6 +1,6 @@
 // A live preview beside Markdown files, and Save as PDF for Markdown, notebooks and code.
 import { EditorView } from '@codemirror/view';
-import { painter, pictures, written } from './markdown.js';
+import { links, painter, pictures, written } from './markdown.js';
 
 const isMd = p => /\.(md|markdown)$/i.test(p || '');
 const PAPER = `@page{size:A4}*{box-sizing:border-box}body{font:11pt/1.5 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#111;margin:0;overflow-wrap:anywhere}h1{font-size:20pt;line-height:1.25}h2{font-size:15pt}h3{font-size:12.5pt}h1,h2,h3,h4{break-after:avoid;margin:1.1em 0 .5em}body>:first-child,body>div>:first-child{margin-top:0}
@@ -14,6 +14,7 @@ export default ctx => {
   const { el, call, say, attempt, pref, $ } = ctx, paint = painter(ctx); let soon = 0, view = null, shown = null;
   const body = el('div', { className: 'n-read' }), side = el('section', { id: 'preview', tabIndex: 0, aria: { label: 'Preview' } }, body);
   const button = el('button', { id: 'preview-button', className: 'small', textContent: 'Preview', title: 'Show this file the way it will look (Shift+Cmd+V)', hidden: true, onclick: () => toggle() }); $('debug').before(button);
+  links(ctx, side, () => here());
   const on = () => pref('preview') !== false, here = () => { const d = ctx.cur(); return d && !d.diff && isMd(d.path) ? d.path : null; };
   const draw = attempt(async () => {
     const path = here(); if (!path || !side.isConnected) return; const same = shown === path, top = side.scrollTop; shown = path;

@@ -1,7 +1,7 @@
 // Jupyter notebooks (.ipynb): text and code in cells, with what each cell printed, drew or worked out underneath.
 import { Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { painter, pictures, safe, written } from './markdown.js';
+import { links, painter, pictures, safe, written } from './markdown.js';
 
 const isBook = p => /\.ipynb$/i.test(p), joined = s => Array.isArray(s) ? s.join('') : String(s ?? ''), linesOf = s => s ? s.match(/[^\n]*\n|[^\n]+$/g) : [];
 const plainText = s => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
@@ -28,6 +28,7 @@ export default ctx => {
     const undoDelete = button('Undo delete', 'Put the deleted cell back', () => { const r = removed; removed = null; undoDelete.hidden = true; put(r.cell, r.at); touched(); focus(r.cell); }, { hidden: true });
     const stopButton = button('Stop', 'Stop the cell that is running', () => { queue = []; if (py) send('nbStop', py.id); paint(); }), again = button('Start fresh', 'Forget all variables and start Python again', () => { end(); count = 0; say('Python will start again with nothing remembered.'); paint(); });
     const node = el('div', { className: 'notebook' }, el('div', { className: 'n-bar' }, button('Run all', 'Run every cell from the top', () => { end(); count = 0; for (const c of cells) if (c.code) run(c); }), stopButton, again, el('i'), button('+ Code', 'Add a code cell below this one', () => add('code')), button('+ Text', 'Add a text cell below this one', () => add('markdown')), undoDelete, el('span', { className: 'grow' }), status, button('Edit as text', 'Open the file behind this notebook', () => asText(path))), list);
+    links(ctx, node, () => path);
     const touched = () => { if (!dirty) { dirty = true; ctx.drawTabs(); } };
 
     /* ---------- cells ---------- */

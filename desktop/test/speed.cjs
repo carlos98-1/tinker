@@ -33,6 +33,11 @@ def stuck(n):
     while True:
         pass
 
+def fib(n, memo={}):
+    if n not in memo:
+        memo[n] = n if n < 2 else fib(n - 1) + fib(n - 2)
+    return memo[n]
+
 def nothing():
     return 1
 
@@ -43,6 +48,6 @@ const b=await p.locator('.sp-chart').boundingBox();await p.mouse.move(b.x+b.widt
 await pick('search');ok('the thing to find',await p.getByLabel('What target is').inputValue()==='missing');await p.getByLabel('What nums is').selectOption('sorted');await measure();ok('binary search',await big(/O\(log n\)/),await out());
 await pick('unique');await measure();ok('hidden work',await big(/O\(n²\)/)&&/Something built in/.test(await out())&&await p.locator('.sp-chart').count()===2,await out());await h.cmd('themeDark');await h.sleep(200);await h.shot('speed-dark');
 await pick('broken');await measure();ok('an error, explained',await big(/broken stopped with TypeError|NameError/),await out());await p.getByRole('button',{name:/Go to line 29/}).click();ok('goes to it',await h.until(async()=>/^algos\.py/.test(await p.locator('.tab.on').innerText())));await h.cmd('speed');await h.until(async()=>await p.getByLabel('Function').inputValue()==='broken');ok('starts with the function I am in',await p.getByLabel('Function').inputValue()==='broken');
-await pick('stuck');await measure();ok('a loop that never ends',await big(/never ends/),await out());await pick('nothing');ok('no input',/takes no input/.test(await out())&&await p.getByRole('button',{name:'Measure'}).isDisabled());await pick('unique');await measure();await h.sleep(1500);await p.getByRole('button',{name:'Stop',exact:true}).click();ok('can be stopped',await h.until(async()=>/Stopped/.test(await out())),await out());
+await pick('stuck');await measure();ok('a loop that never ends',await big(/never ends/),await out());await pick('fib');await measure();ok('forgets answers between runs',await big(/O\(n\)/),await out());await p.getByLabel('What n is').selectOption('fixed');await measure();ok('nothing gets bigger',await big(/stays the same size/),await out());await pick('search');await p.getByLabel('What target is').selectOption('fixed');await p.getByLabel('Value of target').fill('hello there');await measure();ok('a value with no quotes',await big(/isn’t a value Python can read/),await out());await pick('nothing');ok('no input',/takes no input/.test(await out())&&await p.getByRole('button',{name:'Measure'}).isDisabled());await pick('unique');await measure();await h.sleep(1500);await p.getByRole('button',{name:'Stop',exact:true}).click();ok('can be stopped',await h.until(async()=>/Stopped/.test(await out())),await out());
 await h.file('bad.py');await h.until(async()=>/def f/.test(await h.text()));await h.cmd('speed');ok('a typing mistake',await h.until(async()=>/typing mistake on line 1/.test(await h.msg())),await h.msg());
 });

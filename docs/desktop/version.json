@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
+  "version": "1.9.1",
   "news": [
     "How Fast Is It? in the Run menu: tries a Python function on bigger inputs, draws the curve and names its Big-O",
     "Revise, in the Go menu: flashcards from your Markdown notes, which come back just before you forget them",
@@ -10,7 +10,8 @@
     "Hand In as ZIP, in the File menu, packs your project and leaves out junk and password files",
     "To-Do List, in the Go menu, gathers the TODO comments in your code",
     "When a program needs a library such as pandas, the robot can install it for you",
-    "Fixed: the Git tab could show the last folder’s changes after opening another"
+    "Fixed: the Git tab could show the last folder’s changes after opening another",
+    "Links between your notes work in previews, notebooks and flashcards"
   ],
-  "installer": "ec0f1f3eace17dcf74abd038be8ea002a79559cf36f0b6dd7dea43c6c04f1ba4"
+  "installer": "b236f8a2660b622a0c3f9fb9937cbb0868d4c6213065b384063bc13ea2bffa48"
 }
