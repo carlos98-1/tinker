@@ -52,6 +52,8 @@ After that, an **Update** button appears in the status bar when there is a new v
 - **Earlier versions:** Tinker keeps a copy each time you save, for 60 days, on your Mac only. **File > Earlier Versions** shows what changed and brings one back. Files that may hold passwords are left out.
 - **Watch It Run:** press F6 and Tinker runs your Python or Java program once, then plays it back. Go forwards or backwards a step at a time and see each list, dictionary and object drawn, with the latest change marked. It keeps the first 1,000 steps.
 - **Notebooks:** Jupyter notebooks (.ipynb) open as cells you can edit, run and save. Only Python is needed, not Jupyter. Jupyter’s own `%` commands are mostly left out.
+- **Databases:** open an SQLite file (.db, .sqlite) to see its tables and write SQL, with an entity-relationship diagram drawn from the foreign keys. Press Run on a .sql file to try it in an empty practice database or in one of yours. CSV files can be loaded as tables, and results saved as CSV. Nothing to install.
+- **Class diagrams:** **Go > Class Diagram** draws the project’s Java and Python classes as UML. Drag the boxes, then copy the picture or save it as a PNG.
 - **Two files side by side:** press Cmd+\\, or hold Option and click a file.
 - **Tables and pictures:** `.csv` and `.tsv` files open as tables. `plt.show()` in Python opens a Charts tab.
 - **Group projects:** **File > Copy from GitHub** and **File > Put on GitHub** do what they say, without the terminal. Your sign-in is kept in the Mac's Keychain. If you and a teammate change the same lines, Pull shows both versions side by side and you choose.

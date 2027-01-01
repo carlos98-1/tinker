@@ -78,7 +78,7 @@ export default ctx => {
     function go(n) {
       at = Math.min(Math.max(0, n), steps.length - 1); const s = steps[at], before = steps[at - 1];
       slider.value = at; slider.setAttribute('aria-valuetext', `Step ${at + 1} of ${steps.length}`); where.textContent = `Step ${at + 1} of ${steps.length}`; back.disabled = !at; next.disabled = at === steps.length - 1;
-      if (file !== s.path) { view?.destroy(); code.replaceChildren(); file = s.path; view = new EditorView({ parent: code, state: ctx.editor.state(s.path, texts.get(s.path), [marks, EditorState.readOnly.of(true), EditorView.editable.of(false)]) }); }
+      if (file !== s.path) { view?.destroy(); code.replaceChildren(); file = s.path; view = new EditorView({ parent: code, state: ctx.editor.state('pane:' + s.path, texts.get(s.path), [marks, EditorState.readOnly.of(true), EditorView.editable.of(false)]) }); }
       const effects = [mark.of({ now: s.line, was: before?.path === s.path ? before.line : 0, bad: s.e === 'error' })], line = view.lineBlockAt(lineAt(view.state, s.line)), box = view.scrollDOM;
       if (line.top < box.scrollTop + 30 || line.bottom > box.scrollTop + box.clientHeight - 30) effects.push(EditorView.scrollIntoView(lineAt(view.state, s.line), { y: 'center' }));
       view.dispatch({ effects });

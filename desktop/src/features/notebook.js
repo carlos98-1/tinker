@@ -64,7 +64,7 @@ export default ctx => {
         { key: 'ArrowUp', run: v => v.state.selection.main.head <= v.state.doc.line(1).to && v.state.selection.main.empty ? beside(c, -1) : false }, { key: 'ArrowDown', run: v => v.state.selection.main.head >= v.state.doc.line(v.state.doc.lines).from && v.state.selection.main.empty ? beside(c, 1) : false },
         ...(c.code ? [] : [{ key: 'Escape', run: () => { read(c); return true; } }]),
       ]));
-      c.area.replaceChildren(); c.view = new EditorView({ parent: c.area, state: ctx.editor.state(c.code ? 'cell.py' : 'cell.md', c.text, [keys, EditorView.updateListener.of(u => { if (u.docChanged) { c.text = u.state.doc.toString(); touched(); } })]) });
+      c.area.replaceChildren(); c.view = new EditorView({ parent: c.area, state: ctx.editor.state(c.code ? 'pane:cell.py' : 'pane:cell.md', c.text, [keys, EditorView.contentAttributes.of({ 'aria-label': c.code ? 'Code' : 'Text' }), EditorView.updateListener.of(u => { if (u.docChanged) { c.text = u.state.doc.toString(); touched(); } })]) });
     }
     function read(c) {
       c.view?.destroy(); c.view = null; const shown = c.text.trim() ? written(c.text, c.raw.attachments) : el('p', { className: 'n-empty', textContent: 'Empty text. Double-click to write.' }); shown.className += ' n-read'; shown.tabIndex = 0;

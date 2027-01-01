@@ -5,11 +5,11 @@ const python = '<path d="M8 1C5.500 1 5 2 5 3.200V5h3.500v.6H3.300C1.800 5.600 1
 const java = '<path d="M7.800.8c1.800 1.700-2.300 2.500-.5 4.600M10.200 2.400c-1.600 1.100-1.600 1.800-.6 3" fill="none" stroke="#e0701a" stroke-width="1.300" stroke-linecap="round"/><path d="M2.500 7h9v3.200A3.300 3.300 0 018.200 13.500H5.800A3.300 3.300 0 012.500 10.200z" fill="#4a7fb0"/><path d="M11.500 8h1a1.600 1.600 0 010 3.300h-1.200" fill="none" stroke="#4a7fb0" stroke-width="1.300"/><path d="M1.500 15h11" stroke="#4a7fb0" stroke-width="1.300" stroke-linecap="round"/>';
 const MARKS = {
   py: python, java, js: tag('#f3d931', '#222', 'JS'), ts: tag('#3277c4', '#fff', 'TS'), html: tag('#dd4f27', '#fff', '&lt;&gt;'), css: tag('#2a6bd0', '#fff', '#', 11),
-  json: tag('#5b6470', '#fff', '{ }'), xml: tag('#2f7d4f', '#fff', '&lt;/', 8), sql: tag('#7a55b5', '#fff', 'SQL', 6), md: tag('#44546a', '#fff', 'M', 10),
+  json: tag('#5b6470', '#fff', '{ }'), xml: tag('#2f7d4f', '#fff', '&lt;/', 8), sql: tag('#7a55b5', '#fff', 'SQL', 6), db: tag('#2b6f8f', '#fff', 'DB', 8), md: tag('#44546a', '#fff', 'M', 10),
   c: tag('#5567b5', '#fff', 'C', 10), cpp: tag('#2f5f9e', '#fff', 'C+', 8), sh: tag('#222', '#7fe08a', '&gt;_', 8), swift: tag('#ee6a33', '#fff', 'S', 10), go: tag('#2aa3c4', '#fff', 'Go'), rb: tag('#b8281c', '#fff', 'Rb'),
   txt: paper('<path d="M5 7h6M5 9.500h6M5 12h4" stroke="#8a99ae"/>'), csv: paper('<path d="M5 7h6M5 9.500h6M5 12h6M8 6v7" stroke="#3a9152"/>'), other: paper(''),
 };
-const SAME = { mjs: 'js', cjs: 'js', jsx: 'js', tsx: 'ts', htm: 'html', svg: 'xml', cc: 'cpp', h: 'c', hpp: 'cpp', zsh: 'sh', bash: 'sh', pyw: 'py', ipynb: 'py', log: 'txt', tsv: 'csv' };
+const SAME = { sqlite: 'db', sqlite3: 'db', db3: 'db', mjs: 'js', cjs: 'js', jsx: 'js', tsx: 'ts', htm: 'html', svg: 'xml', cc: 'cpp', h: 'c', hpp: 'cpp', zsh: 'sh', bash: 'sh', pyw: 'py', ipynb: 'py', log: 'txt', tsv: 'csv' };
 export function mark(path) {
   const e = (path.match(/\.([^./]+)$/) || [, ''])[1].toLowerCase(), key = Object.hasOwn(SAME, e) ? SAME[e] : e;
   const s = document.createElement('span');

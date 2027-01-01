@@ -19,4 +19,6 @@ import tidy from './tidy.js';
 import rename from './rename.js';
 import watch from './watch.js';
 import notebook from './notebook.js';
-export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook];
+import database from './database.js';
+import classes from './classes.js';
+export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes];

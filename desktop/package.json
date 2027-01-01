@@ -1,7 +1,7 @@
 {
   "name": "tinker-desktop",
   "productName": "Tinker",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Tinker for Mac: a code editor with real folders, a terminal, Git and debugging",
   "scripts": {
@@ -9,8 +9,9 @@
     "start": "electron app"
   },
   "news": [
-    "Watch It Run: step through your program forwards and backwards, with lists and objects drawn as it goes. Press F6",
-    "Jupyter notebooks (.ipynb) open, run and save in Tinker, without installing Jupyter",
-    "Charts and tables show up under the notebook cell that made them"
+    "Databases: open an SQLite file (.db), see its tables and write SQL, or press Run on a .sql file",
+    "Turn a CSV into a database table, and save what a query finds as a CSV",
+    "Diagrams of your tables and how their keys link, ready to paste into a report",
+    "Class Diagram, in the Go menu, draws your Java and Python classes the UML way"
   ]
 }

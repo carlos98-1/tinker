@@ -125,6 +125,11 @@ export default m => {
         await copyPicture(png);
       },
 
+      diagramCopy: bytes => copyPicture(Buffer.from(bytes)),
+      async diagramSave(bytes, name) {
+        const r = await m.dialog.showSaveDialog(m.win, { title: 'Save picture', buttonLabel: 'Save', defaultPath: path.join(m.root || m.app.getPath('documents'), String(name).replace(/[/\\:]/g, '-') + '.png'), filters: [{ name: 'PNG picture', extensions: ['png'] }] });
+        if (r.canceled || !r.filePath) return null; await fsp.writeFile(r.filePath, Buffer.from(bytes)); return path.basename(r.filePath);
+      },
       chartCopy: key => copyPicture(chart(key).bytes),
       async chartSave(key) {
         const c = chart(key), name = c.title.replace(/[\/\\:*?"<>|\x00-\x1f]+/g, ' ').trim().replace(/^\.+/, '').slice(0, 80) || 'Chart';

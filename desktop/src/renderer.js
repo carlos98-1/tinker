@@ -54,7 +54,8 @@ let at = 0, beside = null;
 const halves = ['editor', 'editor2'].map(id => ({ box: $(id).parentElement, ed: createEditor($(id), {
   onChange: text => { const d = cur(); if (!d || d.diff) return; const was = d.dirty; d.dirty = text !== d.saved; if (was !== d.dirty) drawTabs(); },
   onRun: () => commands.run(), onSave: () => commands.save(),
-  extra: path => [breakpoints, indents, ...parts.map(f => f.extensions?.(path) || []), EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) place(); })],
+  // Editors inside a pane, such as a notebook's cells, aren't files: no breakpoints, and nothing that looks at the open file.
+  extra: path => path.startsWith('pane:') ? [indents] : [breakpoints, indents, ...parts.map(f => f.extensions?.(path) || []), EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) place(); })],
 }) }));
 const editor = { get view() { return halves[at].ed.view; }, state: halves[0].ed.state, goTo: line => halves[at].ed.goTo(line) };
 function put(view, state) { const { scrollTop, scrollLeft } = view.scrollDOM; view.setState(state); view.scrollDOM.scrollTop = scrollTop; view.scrollDOM.scrollLeft = scrollLeft; }
@@ -183,7 +184,7 @@ function drawTabs() {
   }));
   $('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   const e = active ? ext(cur().path) : '';
-  $('run').disabled = !cur()?.saver && (!toRun() || !canRun(ext(toRun().path)) || !!toRun().diff); $('run').style.opacity = $('run').disabled ? .45 : 1;
+  $('run').disabled = !cur()?.saver && (!toRun() || !(canRun(ext(toRun().path)) || parts.some(f => f.canRun?.(toRun().path))) || !!toRun().diff); $('run').style.opacity = $('run').disabled ? .45 : 1;
   $('debug').hidden = !(e === 'py' || debuggers[e]) || !!cur()?.diff; $('debug').title = 'Debug this file (F5)';
   $('lang').textContent = { py: 'Python', java: 'Java', js: 'JavaScript', ts: 'TypeScript', html: 'HTML', css: 'CSS', md: 'Markdown', json: 'JSON', xml: 'XML', sql: 'SQL', c: 'C', cpp: 'C++', sh: 'Shell', ipynb: 'Notebook' }[e] || e.toUpperCase();
   for (const [id, off] of [['save', !active || !isDirty(active)], ['saveAll', !tabs.some(isDirty)], ['closeTab', !active], ['find', !active], ['undo', !active || !!cur().diff], ['redo', !active || !!cur().diff], ['cut', !active || !!cur().diff], ['paste', !active || !!cur().diff], ['copy', !active]]) { const b = $('tools').querySelector(`[data-tool=${id}]`); if (b) b.disabled = off; }
