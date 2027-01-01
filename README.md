@@ -48,6 +48,7 @@ After that, an **Update** button appears in the status bar when there is a new v
 - **Checking as you type:** mistakes in Python and Java are underlined. F8 goes to the next one, F12 goes to where something is defined. Java needs a JDK, which is free from [adoptium.net](https://adoptium.net).
 - **Debugging:** click beside a line number for a red dot, then press F5.
 - **Tables and pictures:** `.csv` and `.tsv` files open as tables. `plt.show()` in Python opens a Charts tab.
+- **Group projects:** **File > Copy from GitHub** and **File > Put on GitHub** do what they say, without the terminal. Your sign-in is kept in the Mac's Keychain. If you and a teammate change the same lines, Pull shows both versions side by side and you choose.
 - **The robot** watches your programs run. Click it after a crash to go to the line. **View > Show or Hide the Robot** turns it off.
 
 It opens with a retro look, like a Windows XP text editor. To change it, use **View > Theme**.

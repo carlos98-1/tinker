@@ -30,7 +30,7 @@ function withImport(state, full) {
 export default ctx => {
   const { $, el, docs } = ctx, known = new Map();       // path -> { doc, version, list } as last sent for checking
   let version = 0, typed = 0, sending = 0, showing = 0, state = {};
-  const file = k => { const d = docs.get(k); return d && !d.diff && !d.pane ? langOf(d.path) : ''; };
+  const file = k => { const d = docs.get(k); return d && !d.diff && !d.pane && !d.clash ? langOf(d.path) : ''; };
   const lang = () => ctx.active ? file(ctx.active) : '';
 
   /* ---------- keeping the checker up to date ---------- */
@@ -181,7 +181,9 @@ export default ctx => {
     needsFolder: ['definition', 'nextProblem', 'problems'],
     on: {
       show(k) { typed = 0; clearTimeout(showing); const had = known.get(k)?.doc; sync(); if (k && file(k) && known.get(k)?.doc === had) ctx.send('checkActive', k); draw(); },
-      closed() { sync(); draw(); }, folder() { known.clear(); state = {}; closeList(); draw(); },
+      closed() { sync(); draw(); },
+      // Git's marks for a clash are not mistakes, so a file with them isn't checked until they are gone.
+      clash(k) { known.delete(k); if (docs.get(k)?.clash) { const s = ctx.stateOf(k), specs = [setDiagnostics(s, []), { effects: setMarks.of([]) }]; if (k === ctx.active) ctx.editor.view.dispatch(...specs); else docs.get(k).state = s.update(...specs).state; ctx.send('checkClose', k); } sync(); draw(); }, folder() { known.clear(); state = {}; closeList(); draw(); },
     },
   };
 };

@@ -1,0 +1,30 @@
+.gh { width: min(520px, 94vw); max-height: 88vh; overflow: auto; padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); }
+.gh h2 { margin: 0 0 10px; font-size: 17px; } .gh h3 { margin: 16px 0 6px; font-size: 13px; } .gh p { margin: 0 0 10px; line-height: 1.45; }
+.gh ol { margin: 0 0 12px; padding-left: 20px; } .gh li { margin-bottom: 9px; line-height: 1.45; } .gh small { margin-left: 8px; color: var(--dim); }
+.gh :is(input[type=text], input[type=password]) { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunk); color: var(--ink); }
+.gh :is(button.primary:disabled, button.small:disabled) { opacity: .5; cursor: default; }
+.gh .row + p { margin-top: 10px; } .gh .gh-note { color: var(--dim); font-size: 13px; } .gh .gh-bad { color: var(--err); } .gh .gh-bad::before { content: "✕ "; }
+.gh .gh-warn { padding: 8px 10px; border: 1px solid var(--err); border-left-width: 4px; background: var(--sunk); } .gh .gh-warn::before { content: "Careful: "; font-weight: 700; }
+.gh .gh-check { display: flex; gap: 6px; margin-bottom: 10px; }
+.gh .gh-code { display: block; margin: 4px 0 14px; padding: 12px; background: var(--sunk); border: 1px solid var(--line); font: 700 26px/1.2 var(--mono); letter-spacing: .12em; text-align: center; user-select: all; }
+.gh fieldset { margin: 12px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; } .gh legend { padding: 0 4px; font-weight: 600; }
+.gh fieldset label { display: flex; gap: 8px; padding: 3px 0; overflow-wrap: anywhere; } .gh :is(input[type=radio], input[type=checkbox]) { flex: none; width: auto; height: auto; margin: 3px 0 0; padding: 0; } .gh .gh-risks { max-height: 26vh; overflow: auto; }
+.gh .gh-list { list-style: none; height: 34vh; min-height: 90px; margin: 10px 0; padding: 3px; overflow: auto; border: 1px solid var(--line); background: var(--sunk); }
+.gh .gh-list li { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 5px 8px; cursor: pointer; } .gh-list li[aria-selected=true] { background: var(--sel); }
+.gh-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gh-list i { flex: none; padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; font: 11px/1.4 inherit; font-style: normal; font-size: 11px; }
+.gh-list span { flex: 1; min-width: 30%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 12px; }
+.gh-where { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; } .gh-where span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.gh .gh-note progress { width: 60%; margin-right: 10px; vertical-align: middle; }
+
+#git .gh-notice { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--err); border-left-width: 4px; background: var(--sunk); } #git .gh-notice p { margin: 0; color: var(--ink); }
+#git .gh-link { margin: 14px 0 0; overflow-wrap: anywhere; } #git > .small { margin-top: 12px; }
+.gh-log .gh-commit { display: block; width: 100%; padding: 4px 6px; border: 0; border-radius: 5px; background: none; text-align: left; } .gh-log button:hover { background: color-mix(in srgb, var(--sel) 60%, transparent); }
+.gh-commit[aria-expanded=true] { background: var(--sel); } .gh-commit b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } .gh-commit span, .gh-files span { color: var(--dim); font-size: 12px; }
+.gh-files { margin: 0 0 6px 8px !important; border-left: 2px solid var(--line); } .gh-files li { padding-left: 6px; } .gh-files button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 2px 6px; border: 0; background: none; text-align: left; }
+
+[data-theme=retro] .gh { border: 3px solid #0b52dc; border-radius: 0; padding: 14px; box-shadow: 3px 3px 8px #0006; }
+[data-theme=retro] .gh h2 { margin: -14px -14px 12px; padding: 4px 8px; color: #fff; font: 700 13px "Trebuchet MS", var(--ui); background: linear-gradient(#3d8dfa, #0554e4 30%, #0561f4 85%, #0340b8); }
+[data-theme=retro] .gh :is(input[type=text], input[type=password], .gh-list) { border: 1px solid #7f9db9; border-radius: 0; background: #fff; }
+[data-theme=retro] .gh fieldset { border-color: #d0d0bf; border-radius: 4px; } [data-theme=retro] .gh legend { color: #0046d5; font-weight: 400; }
+[data-theme=retro] .gh-list li[aria-selected=true], [data-theme=retro] .gh-list li[aria-selected=true] span { background: #316ac5; color: #fff; }
+[data-theme=retro] .gh-log button { border-radius: 0; }
