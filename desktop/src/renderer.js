@@ -282,12 +282,14 @@ const search = attempt(async () => {
 for (const id of ['q', 'q-case', 'q-regex']) $(id).addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(search, 200); });
 
 /* ---------- git ---------- */
-let busyGit = false, draft = '';
+let busyGit = false, draft = '', gitAsked = 0, gitShown = 0;
 const refreshGit = async () => {
   if (!folder) return;
+  const mine = ++gitAsked, here = folder;
   const next = await call('gitStatus').catch(e => ({ repo: false, error: e.message }));
   if (next.repo) Object.assign(next, await call('gitExtra').catch(() => ({})));
-  if (!folder) return; status = next;
+  if (folder !== here || mine < gitShown) return;      // about another folder by now, or older than what is shown
+  gitShown = mine; status = next;
   const n = status.repo ? new Set([...status.staged, ...status.changed].map(c => c.path)).size : 0;
   $('git-count').hidden = !n; $('git-count').textContent = n;
   $('branch').hidden = !status.repo; $('branch').textContent = status.repo ? `${status.branch}${status.ahead ? ` ↑${status.ahead}` : ''}${status.behind ? ` ↓${status.behind}` : ''}` : '';

@@ -55,6 +55,8 @@ After that, an **Update** button appears in the status bar when there is a new v
 - **Databases:** open an SQLite file (.db, .sqlite) to see its tables and write SQL, with an entity-relationship diagram drawn from the foreign keys. Press Run on a .sql file to try it in an empty practice database or in one of yours. CSV files can be loaded as tables, and results saved as CSV. Nothing to install.
 - **Class diagrams:** **Go > Class Diagram** draws the project’s Java and Python classes as UML. Drag the boxes, then copy the picture or save it as a PNG.
 - **Reports:** Markdown files show a live preview, with maths written as `$x^2$`. **File > Save as PDF** works for Markdown, notebooks and code.
+- **Handing in:** **File > Hand In as ZIP** packs the project into one folder in a ZIP. It leaves out Git’s records, installed libraries, compiled files and files that may hold passwords, and lists them so you can check.
+- **To-do list:** **Go > To-Do List** gathers `TODO` and `FIXME` comments, and unticked boxes in Markdown.
 - **Missing libraries:** when Python can’t find a well-known library such as pandas, click the robot and it installs it. **Install a Python Library** in the Command Palette does the same for any other.
 - **Two files side by side:** press Cmd+\\, or hold Option and click a file.
 - **Tables and pictures:** `.csv` and `.tsv` files open as tables. `plt.show()` in Python opens a Charts tab.

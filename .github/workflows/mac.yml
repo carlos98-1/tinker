@@ -28,7 +28,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules" EL=/Applications/Tinker.app/Contents/MacOS/Tinker SHOTS="$PWD/shots"
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install matplotlib pandas && export VENV="$RUNNER_TEMP/py"
-          for t in files git github team team2 debug close retro robot data charts jdebug jdebug2 pydebug tutor check check2 tests everyday rename watch notebook database classes preview; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
+          for t in files git github team team2 debug close retro robot data charts jdebug jdebug2 pydebug tutor check check2 tests everyday rename watch notebook database classes preview handin; do node desktop/test/$t.cjs 2>&1 | tee -a log.txt; done
           ! grep -E 'FAIL|Error' log.txt
       - name: Update the app from inside itself
         if: always()
