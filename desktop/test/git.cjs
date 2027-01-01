@@ -6,7 +6,7 @@ fs.writeFileSync(proj+'/a.py','one\nTWO\nthree\n');fs.writeFileSync(proj+'/sp ac
 await p.locator('#git .open',{hasText:'a.py'}).click();ok('diff',await h.until(async()=>await p.locator('.cm-deletedChunk').count()>0));await h.shot('diff');
 const row=t=>p.locator('#git .node',{hasText:t});await row('a.py').hover();await row('a.py').locator('text=Stage').click();ok('staged',await h.until(()=>g('diff --cached --name-only')==='a.py'));await h.until(async()=>/Commit 1/.test(await p.locator('#git').innerText()));
 await p.fill('#commit-msg','second');await p.click('#git .primary');ok('commits staged only',await h.until(()=>g('log -1 --format=%s')==='second')&&g('show --name-only --format=')==='a.py');await h.sleep(500);
-await h.dialog(0);await row('sp ace').hover();await row('sp ace').locator('text=Undo').click();ok('discard',await h.until(()=>fs.readFileSync(proj+'/sp ace.txt','utf8')==='hi\n'));await h.sleep(500);
+await h.dialog(0);await row('sp ace').hover();await row('sp ace').locator('text=Undo').click();ok('discard',await h.until(()=>{try{return fs.readFileSync(proj+'/sp ace.txt','utf8')==='hi\n'}catch{}}));await h.sleep(500);
 await p.click('#branch');await p.waitForSelector('#p-list li');await p.fill('#p-input','feature');await p.keyboard.press('Enter');ok('new branch',await h.until(()=>g('branch --show-current')==='feature'),await h.msg());await h.sleep(600);
 await p.click('#branch');await p.waitForSelector('#p-list li');await p.fill('#p-input','main');await p.keyboard.press('Enter');ok('switch back',await h.until(()=>g('branch --show-current')==='main'),await h.msg());
 });
