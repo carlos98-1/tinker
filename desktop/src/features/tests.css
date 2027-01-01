@@ -1,0 +1,38 @@
+/* The Tests tab, the run marks beside the code and the note on a line that failed */
+:root{--pass:#2f7033}:root[data-theme=dark]{--pass:#a5d58b}:root[data-theme=retro]{--pass:#1f7a29}
+.t-sign{display:inline-block;width:14px;height:14px;flex:none;vertical-align:-2px;color:var(--dim)}.t-sign svg{display:block;width:100%;height:100%;stroke-width:1.600}
+.t-none svg,.t-queued svg{fill:currentColor;stroke:none}.t-none{opacity:.75}
+.t-passed{color:var(--pass)}.t-failed{color:var(--err)}.t-sign:is(.t-passed,.t-failed) svg{fill:none}
+.t-sign:is(.t-passed,.t-failed) circle{fill:currentColor;stroke:none}.t-sign:is(.t-passed,.t-failed) path{stroke:var(--bg);stroke-width:1.900}
+.t-running{color:var(--link)}@media (prefers-reduced-motion:no-preference){.t-running svg{animation:t-turn .9s linear infinite}}
+@keyframes t-turn{to{transform:rotate(360deg)}}
+#t-head .row{flex-wrap:wrap}#t-head .small:disabled,#t-head .primary:disabled{opacity:.45;cursor:default}#t-head .primary{font-size:13px;padding:4px 12px}
+#t-sum{margin:6px 0 0;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}#t-sum.bad{color:var(--err)}#t-sum:empty{display:none}
+#t-bar{height:6px;margin-top:8px;border-radius:3px;background:var(--line);overflow:hidden}#t-bar i{display:block;height:100%;background:var(--pass)}#t-bar.failed i{background:var(--err)}
+#t-about{padding:0 10px;color:var(--dim);font-size:13px;max-height:45%;overflow:auto;flex:none;user-select:text}#t-about:empty{display:none}#t-about p{margin:4px 0 6px}
+.t-notice{margin:4px 0 8px;padding:5px 9px;border-left:4px solid var(--warn);background:var(--sunk);color:var(--ink)}
+.t-command{margin:5px 0}.t-command code{display:block;margin-bottom:5px;font:12px/1.45 var(--mono);overflow-wrap:anywhere}.t-command .small{font-size:12px;padding:2px 8px}
+#t-tree{list-style:none;margin:0;padding:2px 8px 8px;overflow:auto;flex:1;min-height:60px}
+#t-tree .t-sign{margin-right:6px}:root:not([data-theme=retro]) #t-tree .tw{width:12px;margin-right:3px;font-size:11px}
+#t-tree small{margin-left:7px;color:var(--dim);font-size:11px}.t-ms{flex:none;padding:0 6px;color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
+#t-tree .node:is(:hover,:focus-within) .act~*,#t-tree .node:is(:hover,:focus-within):has(.act) .t-ms{display:none}
+#t-info{flex:none;max-height:58%;overflow:auto;position:relative;padding:8px 12px 10px;border-top:1px solid var(--line);background:var(--sunk);font-size:13px;user-select:text;overflow-wrap:anywhere}
+#t-info h2{padding-right:20px;font-size:13px}#t-info h2 .t-sign{margin-right:6px}#t-info h2 small{color:var(--dim);font-weight:400}
+#t-info p{margin:6px 0 0}#t-info .t-why{font-weight:600}#t-info .t-own{color:var(--dim)}#t-info>.x{position:absolute;right:4px;top:3px;border:0;background:none;color:var(--dim);font-size:16px;padding:2px 7px}#t-info>.x:hover{color:var(--ink)}
+.t-link{border:0;background:none;padding:0;color:var(--link);text-decoration:underline;font:inherit;text-align:left}
+.t-error{margin-top:8px;padding-top:2px;border-top:1px solid var(--line)}
+.t-values{margin:7px 0 0}.t-values dt{color:var(--dim);font-size:11px}.t-values dd{margin:1px 0 6px;padding:3px 7px;border:1px solid var(--line);background:var(--bg);font:12px/1.5 var(--mono);white-space:pre-wrap;max-height:160px;overflow:auto}
+.t-values mark{color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;background:color-mix(in srgb,var(--pass) 26%,transparent)}.t-values .gap{display:inline-block;width:.45em;height:1.1em;vertical-align:-.2em;border:1px dashed currentColor;border-width:0 1px}.t-values dd:last-child mark{background:color-mix(in srgb,var(--err) 24%,transparent)}
+:is(#t-info,#t-about) details{margin-top:8px}:is(#t-info,#t-about) summary{cursor:pointer;font-size:12px;color:var(--dim)}:is(#t-info,#t-about) pre{margin:4px 0 0;padding:5px 7px;max-height:220px;overflow:auto;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:11.5px/1.45 var(--mono);white-space:pre-wrap}
+/* The run marks sit between the line numbers and the fold arrows, away from the breakpoints. They take no room in files without tests. */
+.desk .cm-tests{order:1;width:0;overflow:hidden}.desk .cm-foldGutter{order:2}.desk .has-tests .cm-tests{width:18px}
+.cm-tests .cm-gutterElement{display:flex;align-items:center;justify-content:center;cursor:default}.cm-tests .t-sign{cursor:pointer;width:13px;height:13px}
+.cm-tests .t-none{color:var(--pass);opacity:1}.cm-tests .t-none svg{fill:none;stroke:currentColor;stroke-width:1.500}.cm-tests .t-none:hover svg{fill:currentColor}.cm-tests .t-sign:hover{filter:brightness(1.15)}
+.t-note{margin-left:2.5em;padding:0 .5em;color:var(--err);font-family:var(--ui,system-ui);font-size:.92em;font-weight:400;font-style:normal;line-height:1;cursor:pointer;background:color-mix(in srgb,var(--err) 9%,transparent);border-radius:3px;white-space:pre}.t-note::before{content:"✕ "}
+[data-theme=retro] .cm-editor .cm-tests{order:-1;background:#e4e4e4}
+[data-theme=retro] #t-tree{background:#fff;margin:0 4px 5px 6px;padding:3px;border:1px solid;border-color:#7f7c6e #fff #fff #7f7c6e;outline:1px solid var(--lo)}
+[data-theme=retro] #t-tree .node.on :is(small,.t-ms,.t-sign,.act){color:#fff}[data-theme=retro] #t-tree .node.on .t-sign:is(.t-passed,.t-failed) path{stroke:#316ac5}
+[data-theme=retro] #t-bar{height:11px;border:1px solid #7f7c6e;border-radius:0;background:#fff;padding:1px}[data-theme=retro] #t-bar i{background:repeating-linear-gradient(90deg,#3fb54a 0 7px,#fff 7px 9px)}[data-theme=retro] #t-bar.failed i{background:repeating-linear-gradient(90deg,#d6462c 0 7px,#fff 7px 9px)}
+[data-theme=retro] #t-head .row :is(.primary,.small){font-size:12px;padding:3px 8px}
+[data-theme=retro] #t-info{margin:0 4px 5px 6px;border:1px solid;border-color:#7f7c6e #fff #fff #7f7c6e;outline:1px solid var(--lo);background:#fff;font-size:12px;padding:6px 8px 8px}
+[data-theme=retro] .t-notice{background:#ffffe1;border:1px solid #7f7c6e}[data-theme=retro] .t-note{border-radius:0}[data-theme=retro] .t-values mark{font-weight:700}

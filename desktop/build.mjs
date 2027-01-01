@@ -15,6 +15,9 @@ await cp('src/index.html', 'app/index.html');
 await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css'), await readFile('src/retro.css'), ...await Promise.all((await readdir('src/features')).filter(f => f.endsWith('.css')).sort().map(f => readFile('src/features/' + f)))].join('\n'));
 // Helpers that run in the person's own Java or Python.
 for (const d of ['java', 'python']) await cp('src/' + d, 'app/' + d, { recursive: true }).catch(e => { if (e.code !== 'ENOENT') throw e; });
+// JUnit, unchanged from Maven Central, for the student's Java tests. It includes JUnit 4 and hamcrest. Its licences are put where they can be read.
+const junit = await readFile('vendor/junit-platform-console-standalone-1.14.5.jar'); await writeFile('app/java/junit.jar', junit);
+await mkdir('app/java/junit-licences'); for (const [name, data] of Object.entries(unzipSync(junit, { filter: f => /^(META-INF\/)?LICENSE[^/]*$/.test(f.name) }))) await writeFile('app/java/junit-licences/' + (name.startsWith('META-INF/') ? '' : 'inner-') + name.split('/').pop(), data);
 // Pyright checks Python as it is typed. Only the program and what it knows about Python's own library are kept.
 const pyright = '../node_modules/pyright', keep = ['LICENSE.txt', 'package.json', 'dist/pyright-internal.js', 'dist/pyright-langserver.js', 'dist/vendor.js', 'dist/typeshed-fallback/LICENSE', 'dist/typeshed-fallback/stdlib'];
 for (const f of keep) await cp(`${pyright}/${f}`, `app/pyright/${f}`, { recursive: true });

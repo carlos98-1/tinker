@@ -357,6 +357,7 @@ async function inTerminal(name, line) {
 let lastRun = null; const toRun = () => cur()?.pane ? docs.get(lastRun) : cur();
 async function run() {
   const d = toRun(); if (!d || d.diff) return say('Open a file to run first.', true);
+  if (parts.some(f => f.runs?.(d.path))) return;
   if (!canRun(ext(d.path))) return say(`Tinker doesn't know how to run .${ext(d.path)} files. You can still use the terminal.`, true);
   if (!await saveAll()) return;
   const t = await inTerminal('Run', command(ext(d.path), d.path, textOf(d.path), await call('tempDir')));
@@ -445,7 +446,7 @@ async function welcome() {
   $('w-recent').replaceChildren(...list.map(r => el('li', {}, el('button', { onclick: () => openFolder(r.path), title: r.path }, el('b', { textContent: r.name }), el('span', { textContent: r.where })))));
   $('welcome').hidden = false; $('w-open').focus();
 }
-function view(v) { for (const b of $('views').children) b.setAttribute('aria-selected', b.dataset.view === v); for (const n of ['files', 'search', 'git']) $('v-' + n).hidden = n !== v; }
+function view(v) { for (const b of $('views').children) { const on = b.dataset.view === v; b.setAttribute('aria-selected', on); $('v-' + b.dataset.view).hidden = !on; } }
 for (const b of $('views').children) b.onclick = () => commands[b.dataset.view]();
 
 /* ---------- commands ---------- */
@@ -467,11 +468,11 @@ const commands = {
 const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '⇧⌘N'], ['Open Folder', 'openFolder', '⌘O'], ['Close Folder', 'closeFolder'], ['Save', 'save', '⌘S'], ['Save All', 'saveAll', '⌥⌘S'], ['Run File', 'run', '⌘R'], ['Debug File', 'debug', 'F5'], ['Toggle Breakpoint', 'breakpoint', 'F9'],
   ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
 function go(id) { if (!Object.hasOwn(commands, id)) return; if (needsFolder.has(id) && !folder) return say('Open a folder first.', true); if ($('ask').open && id !== 'saveBeforeClose') return; if ($('palette').open) $('palette').close(); return commands[id](); }
-// Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), renamed(newPathFor), folder(root), run(terminal, path), theme().
+// Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), renamed(newPathFor), folder(root), run(terminal, path), theme(), tests('start') and tests('end', { passed, failed }).
 const ctx = {
   $, el, call, send, say, attempt, pref, base, dirOf, ext, ask, css, retro, dark, editor, docs, terms, emit, on: window.tinker.on,
   get active() { return active; }, get folder() { return folder; }, get tabs() { return tabs; }, get debugging() { return debugging; },
-  cur, stateOf, textOf, isDirty, open, openPane, show, drop, saveAll, inTerminal, newTerm, showTerm, drawTabs, beginDebug, endDebug, stopAt, clearStop, closeAllKeeping, go: id => go(id),
+  cur, stateOf, textOf, isDirty, open, openPane, show, drop, saveAll, inTerminal, newTerm, showTerm, drawTabs, beginDebug, endDebug, stopAt, clearStop, closeAllKeeping, view, go: id => go(id),
 };
 for (const f of features) { const p = f(ctx); parts.push(p); Object.assign(commands, p.commands); Object.assign(debuggers, p.debuggers); NAMES.push(...(p.names || [])); for (const n of p.needsFolder || []) needsFolder.add(n); }
 window.tinker.on('command', id => { go(id); });

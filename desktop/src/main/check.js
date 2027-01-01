@@ -4,6 +4,8 @@ import { fork, spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { jars, packageOf, sourcesFor, topOf } from './javaproject.js';
+import { PIP } from '../pip.js';
 
 const REST = 5 * 60e3;          // a helper nobody has needed for this long is stopped, to give its memory back
 const langOf = rel => /\.py$/i.test(rel) ? 'py' : /\.java$/i.test(rel) ? 'java' : '';
@@ -36,7 +38,6 @@ const RULES = {
   none: 'GeneralTypeIssues FunctionMemberAccess TypedDictNotRequiredAccess NoOverloadImplementation InconsistentOverload InvalidTypeForm AssertTypeFailure InvalidTypeVarUse InvalidTypeArguments PrivateImportUsage OptionalMemberAccess OptionalSubscript OptionalIterable OptionalCall OptionalOperand OptionalContextManager PossiblyUnbound TypeCommentUsage UnsupportedDunderAll AssertAlwaysTrue UnusedExcept IncompatibleMethodOverride IncompatibleVariableOverride OverlappingOverload',
 };
 const severities = Object.fromEntries(Object.entries(RULES).flatMap(([level, names]) => names.split(' ').map(n => ['report' + n, level])));
-const PIP = { cv2: 'opencv-python', sklearn: 'scikit-learn', PIL: 'pillow', bs4: 'beautifulsoup4', yaml: 'pyyaml', dotenv: 'python-dotenv', dateutil: 'python-dateutil', skimage: 'scikit-image', serial: 'pyserial', docx: 'python-docx' };
 const KIND = { 2: 'method', 3: 'function', 4: 'class', 5: 'property', 6: 'variable', 7: 'class', 8: 'interface', 9: 'namespace', 10: 'property', 13: 'enum', 14: 'keyword', 20: 'enum', 21: 'constant', 22: 'class', 25: 'type' };
 const a = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
 const simple = t => t.replace(/^type\[(.+)\]$/, '$1').replace(/Literal\[.*?\]/g, l => /^Literal\[b?['"]/.test(l) ? 'str' : /^Literal\[(True|False)/.test(l) ? 'bool' : 'int');
@@ -272,12 +273,8 @@ function java(m, docs, report, lost, missing) {
       });
     })();
     ready.catch(() => {});
-    // The folder the package starts from, worked out the same way as when the file is run.
-    const top = (rel, text) => {
-      const pkg = (text.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').match(/^\s*package\s+([\w.]+)\s*;/) || [, ''])[1].replaceAll('.', '/'), dir = path.dirname(rel) === '.' ? '' : path.dirname(rel);
-      return path.join(root, pkg && (dir === pkg || dir.endsWith('/' + pkg)) ? dir.slice(0, dir.length - pkg.length) : dir).replace(/(.)\/$/, '$1');
-    };
-    const base = rel => ({ root: top(rel, docs.get(rel).text), jars: jars(root), open: Object.fromEntries([...docs].filter(([, d]) => d.lang === 'java').map(([k, d]) => [path.join(root, k), d.text])) });
+    // Files that use JUnit get Tinker's copy of it, and can see the code they test even when that is in another folder.
+    const base = rel => { const { text } = docs.get(rel), top = topOf(root, rel, packageOf(text)), junit = /\bimport\s+(static\s+)?(org\.junit|junit\.framework)\b/.test(text); return { root: top, ...(junit ? { more: sourcesFor(root, top).slice(1) } : {}), jars: [...(junit ? [path.join(m.dir, 'java/junit.jar')] : []), ...jars(root)], open: Object.fromEntries([...docs].filter(([, d]) => d.lang === 'java').map(([k, d]) => [path.join(root, k), d.text])) }; };
     let run = 0, asked = 0;
     const pause = t => new Promise(r => setTimeout(r, t));
     // The file being looked at comes first. The other open ones follow when there is a quiet moment, as a change here may matter there.
@@ -309,7 +306,6 @@ function java(m, docs, report, lost, missing) {
     };
   }, lost);
 }
-const jars = root => [root, path.join(root, 'lib')].flatMap(d => { try { return fs.readdirSync(d).filter(f => f.endsWith('.jar')).map(f => path.join(d, f)); } catch { return []; } });
 
 /* ---------- what the page can use ---------- */
 export default m => {

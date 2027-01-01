@@ -8,4 +8,5 @@ import jdebug from './jdebug.js';
 import data from './data.js';
 import robot from './robot.js';
 import update from './update.js';
-export default [check, jdebug, data, robot, update];
+import tests from './tests.js';
+export default [check, jdebug, data, robot, update, tests];
