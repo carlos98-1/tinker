@@ -2,6 +2,7 @@
   "version": "1.9.0",
   "news": [
     "How Fast Is It? in the Run menu: tries a Python function on bigger inputs, draws the curve and names its Big-O",
+    "Revise, in the Go menu: flashcards from your Markdown notes, which come back just before you forget them",
     "Databases: open an SQLite file (.db) or press Run on a .sql file, and get a diagram of the tables",
     "Class Diagram, in the Go menu, draws your Java and Python classes the UML way",
     "Markdown files (.md) show a live preview beside them, with maths, tables and pictures",
@@ -11,5 +12,5 @@
     "When a program needs a library such as pandas, the robot can install it for you",
     "Fixed: the Git tab could show the last folder’s changes after opening another"
   ],
-  "installer": "25c800f6c3fea91be721944b4491ad5fbb0f034a134c559cd3b1dce7a1bc7c76"
+  "installer": "4a9244c2926f567e263d5e9d39beb585c65733630efcfd70cff57ad10ccf2e6a"
 }

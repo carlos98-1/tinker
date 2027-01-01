@@ -10,6 +10,7 @@
   },
   "news": [
     "How Fast Is It? in the Run menu: tries a Python function on bigger inputs, draws the curve and names its Big-O",
+    "Revise, in the Go menu: flashcards from your Markdown notes, which come back just before you forget them",
     "Databases: open an SQLite file (.db) or press Run on a .sql file, and get a diagram of the tables",
     "Class Diagram, in the Go menu, draws your Java and Python classes the UML way",
     "Markdown files (.md) show a live preview beside them, with maths, tables and pictures",

@@ -17,7 +17,7 @@ export default m => {
     });
   };
   return {
-    menu: { Run: [['How Fast Is It?', undefined, 'speed']] }, folder: stop, quit: stop,
+    menu: { Run: [['How Fast Is It?', undefined, 'speed']], Go: [['Revise', undefined, 'revise']] }, folder: stop, quit: stop,
     api: {
       speedList: rel => run({ do: 'list', path: m.inside(rel) }, 10000),
       speedMeasure: (rel, name, args) => run({ do: 'measure', path: m.inside(rel), name: String(name), args: args.map(a => ({ kind: String(a.kind), fixed: String(a.fixed ?? '') })) }, 25000),
