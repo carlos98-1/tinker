@@ -1,7 +1,7 @@
 {
   "name": "tinker-desktop",
   "productName": "Tinker",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "Tinker for Mac: a code editor with real folders, a terminal, Git and debugging",
   "scripts": {
@@ -9,6 +9,7 @@
     "start": "electron app"
   },
   "news": [
+    "How Fast Is It? in the Run menu: tries a Python function on bigger inputs, draws the curve and names its Big-O",
     "Databases: open an SQLite file (.db) or press Run on a .sql file, and get a diagram of the tables",
     "Class Diagram, in the Go menu, draws your Java and Python classes the UML way",
     "Markdown files (.md) show a live preview beside them, with maths, tables and pictures",

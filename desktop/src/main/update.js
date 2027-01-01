@@ -24,7 +24,7 @@ export default m => {
         try { v = JSON.parse(await get('version.json', Date.now())); } catch { throw new Error('Couldn’t check for a new version. Check your internet connection, then try again.'); }
         if (!/^\d+\.\d+\.\d+$/.test(v.version) || !/^[0-9a-f]{64}$/.test(v.installer)) throw new Error('Couldn’t check for a new version. Try again later.');
         latest = newer(v.version, now) ? v : null;
-        return { now, latest: latest && latest.version, news: latest ? (latest.news || []).slice(0, 8).map(String) : [], can: !!bundle || !!process.env.TINKER_UPDATE_TEST };
+        return { now, latest: latest && latest.version, news: latest ? (latest.news || []).slice(0, 10).map(String) : [], can: !!bundle || !!process.env.TINKER_UPDATE_TEST };
       },
       // Downloads and prepares everything while Tinker stays open. Resolves when only the swap is left.
       async updatePrepare() {

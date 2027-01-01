@@ -24,4 +24,5 @@ import classes from './classes.js';
 import preview from './preview.js';
 import packages from './packages.js';
 import handin from './handin.js';
-export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes, preview, packages, handin];
+import speed from './speed.js';
+export default [check, jdebug, pydebug, data, conflicts, github, robot, update, tests, history, tidy, rename, watch, notebook, database, classes, preview, packages, handin, speed];

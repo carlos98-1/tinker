@@ -18,4 +18,5 @@ import database from './database.js';
 import pdf from './pdf.js';
 import packages from './packages.js';
 import handin from './handin.js';
-export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy, notebook, database, pdf, packages, handin];
+import speed from './speed.js';
+export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy, notebook, database, pdf, packages, handin, speed];
