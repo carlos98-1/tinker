@@ -102,7 +102,7 @@ function explain(text, line) {
 }
 // Things in the tables that a marker would ask about: keys, lists in one cell, and facts that are stored again and again.
 function design() {
-  fresh(); const tables = schema().filter(t => t.type === 'table' && !t.broken), out = [], say = (table, rule, what, fix) => out.push({ table, rule, what, fix }), names = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
+  fresh(); const tables = schema().filter(t => t.type === 'table' && !t.broken), out = [], say = (table, rule, what, fix, more) => out.push({ table, rule, what, fix, ...more }), names = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
   for (const t of tables) {
     const key = t.columns.filter(c => c.key).map(c => c.name), rest = t.columns.filter(c => !c.key).slice(0, 40).map(c => c.name), from = q(t.name), n = t.rows ?? Infinity;
     if (!key.length) { const good = n > 1 && n < 2e5 ? t.columns.slice(0, 40).filter(c => !/name|title/i.test(c.name)).find(c => one(`SELECT count(DISTINCT ${q(c.name)}) FROM ${from}`) === n) : null; say(t.name, 'Key', `${t.name} has no primary key, so two rows could be exactly the same.`, good ? `Every ${good.name} is different so far, so it might do.` : 'Choose the column, or columns together, that pick out one row.'); }
@@ -110,9 +110,9 @@ function design() {
     for (const l of sets.values()) if (l.length > 1) say(t.name, '1NF', `${names(l)} hold the same kind of thing in several columns.`, 'Put them in a table of their own, one to a row, with a foreign key back to this one.');
     for (const c of t.columns.slice(0, 40)) {
       const p = tables.find(o => o !== t && o.columns.filter(x => x.key).length === 1 && (() => { const k = o.columns.find(x => x.key).name.toLowerCase(), m = c.name.toLowerCase(), one = o.name.toLowerCase(), less = one.replace(/s$/, ''); return m === k && k !== 'id' && k !== 'name' || [one, less].some(w => m === w + '_' + k || m === w + k || m === w + '_id'); })());
-      if (p && !t.links.some(l => l.from.some(f => f.toLowerCase() === c.name.toLowerCase())) && !(key.length === 1 && c.key && p.columns.find(x => x.key).name.toLowerCase() === c.name.toLowerCase())) say(t.name, 'Link', `${c.name} looks like it points at ${p.name}, but there is no foreign key.`, `Add REFERENCES ${p.name} (${p.columns.find(x => x.key).name}) to it, so it can only hold values that exist there.`);
+      if (p && !t.links.some(l => l.from.some(f => f.toLowerCase() === c.name.toLowerCase())) && !(key.length === 1 && c.key && p.columns.find(x => x.key).name.toLowerCase() === c.name.toLowerCase())) say(t.name, 'Link', `${c.name} looks like it points at ${p.name}, but there is no foreign key.`, `Add REFERENCES ${p.name} (${p.columns.find(x => x.key).name}) to it, so it can only hold values that exist there.`, { column: c.name, to: p.name });
     }
-    if (n < 3 || n > 2e5) continue;
+    const likely = new Map(out.filter(f => f.table === t.name && f.rule === 'Link').map(f => [f.column, f.to])); if (n < 3 || n > 2e5) continue;
     for (const c of t.columns.slice(0, 40)) {
       const cells = all(`SELECT DISTINCT ${q(c.name)} FROM ${from} WHERE typeof(${q(c.name)}) = 'text' AND (${q(c.name)} LIKE '%,%' OR ${q(c.name)} LIKE '%;%') LIMIT 200`).map(r => r[0]), lists = cells.filter(v => v.length < 300 && v.split(/[,;]/).every(x => x.trim() && x.trim().length < 30 && x.trim().split(/\s+/).length < 4)), seen = new Map();
       for (const v of lists) for (const x of new Set(v.split(/[,;]/).map(x => x.trim().toLowerCase()))) seen.set(x, (seen.get(x) || 0) + 1); const again = [...seen].filter(([, k]) => k > 1).length;
@@ -126,7 +126,7 @@ function design() {
       decides.set(a, others.filter((b, i) => Number(r[i * 2]) === 1 && Number(r[i * 2 + 1]) > 1));
     }
     const told = new Set();
-    for (const a of maybe) { const d = (decides.get(a) || []).filter(b => !told.has(b) && !(told.has(a))); if (!d.length) continue; d.forEach(b => told.add(b)); told.add(a); const part = key.length > 1 && key.includes(a), to = t.links.find(l => l.from.length === 1 && l.from[0].toLowerCase() === a.toLowerCase())?.to;
+    for (const a of maybe) { const d = (decides.get(a) || []).filter(b => !told.has(b) && !(told.has(a))); if (!d.length) continue; d.forEach(b => told.add(b)); told.add(a); const part = key.length > 1 && key.includes(a), to = t.links.find(l => l.from.length === 1 && l.from[0].toLowerCase() === a.toLowerCase())?.to || likely.get(a);
       say(t.name, part ? '2NF' : '3NF', `In these rows, each ${a} always has the same ${names(d)}, so ${d.length > 1 ? 'they are' : 'it is'} stored again and again.${part ? ` ${a} is only part of the key (${key.join(', ')}).` : ` ${a} isn’t the key.`}`, to ? `If that is always true, ${names(d)} belong${d.length > 1 ? '' : 's'} in ${to}.` : `If that is always true, move ${names([a, ...d])} to a table of their own and keep only ${a} here.`); }
   }
   return { found: out, tables: tables.length, thin: tables.filter(t => (t.rows ?? 9) < 6).map(t => t.name) };

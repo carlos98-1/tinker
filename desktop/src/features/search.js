@@ -139,5 +139,5 @@ export default ctx => {
     node.onkeydown = e => { if (e.metaKey || e.ctrlKey || e.altKey || quiz || /^(TEXTAREA|SELECT|INPUT|BUTTON)$/.test(e.target.tagName)) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); stop(); go(at + (e.key === 'ArrowRight' ? 1 : -1)); } else if (e.key === ' ') { e.preventDefault(); play.click(); } };
     ctx.openPane(KEY, 'Search Visualiser', 'Search Visualiser', node, () => { clearTimeout(fix); stop(); keep(); }); build(); node.focus();
   }
-  return { commands: { searches: open }, names: [['Search Visualiser (BFS, DFS, A*)', 'searches']], on: {} };
+  return { commands: { searches: open }, names: [['Search Visualiser (BFS, DFS, A*)', 'searches']], needsFolder: ['searches'] };
 };
