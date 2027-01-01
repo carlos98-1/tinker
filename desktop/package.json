@@ -1,7 +1,7 @@
 {
   "name": "tinker-desktop",
   "productName": "Tinker",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Tinker for Mac: a code editor with real folders, a terminal, Git and debugging",
   "scripts": {
@@ -9,10 +9,9 @@
     "start": "electron app"
   },
   "news": [
-    "Mistakes in Python and Java are underlined as you type, with better suggestions",
-    "A debugger for Java, with a panel showing your variables",
-    "CSV files open as tables, and Python charts open inside Tinker",
-    "A robot that watches your programs run",
-    "Updates install from inside Tinker"
+    "A test button for Java and Python, with green ticks and red crosses",
+    "Group projects on GitHub: copy, share, pull, and settle clashes side by side",
+    "The variables panel now works for Python too",
+    "Click the robot after a crash and it explains the error, with hints"
   ]
 }

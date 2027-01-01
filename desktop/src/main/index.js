@@ -10,4 +10,5 @@ import data from './data.js';
 import github from './github.js';
 import robot from './robot.js';
 import update from './update.js';
-export default [check, jdebug, pydebug, data, github, robot, update];
+import tests from './tests.js';
+export default [check, jdebug, pydebug, data, github, robot, update, tests];

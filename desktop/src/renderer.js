@@ -367,6 +367,7 @@ async function inTerminal(name, line) {
 let lastRun = null; const toRun = () => cur()?.pane ? docs.get(lastRun) : cur();
 async function run() {
   const d = toRun(); if (!d || d.diff) return say('Open a file to run first.', true);
+  if (parts.some(f => f.runs?.(d.path))) return;
   if (!canRun(ext(d.path))) return say(`Tinker doesn't know how to run .${ext(d.path)} files. You can still use the terminal.`, true);
   if (!await saveAll()) return;
   const t = await inTerminal('Run', command(ext(d.path), d.path, textOf(d.path), await call('tempDir')));
@@ -457,7 +458,7 @@ async function welcome() {
   $('w-recent').replaceChildren(...list.map(r => el('li', {}, el('button', { onclick: () => openFolder(r.path), title: r.path }, el('b', { textContent: r.name }), el('span', { textContent: r.where })))));
   $('welcome').hidden = false; $('w-open').focus();
 }
-function view(v) { for (const b of $('views').children) b.setAttribute('aria-selected', b.dataset.view === v); for (const n of ['files', 'search', 'git']) $('v-' + n).hidden = n !== v; }
+function view(v) { for (const b of $('views').children) { const on = b.dataset.view === v; b.setAttribute('aria-selected', on); $('v-' + b.dataset.view).hidden = !on; } }
 for (const b of $('views').children) b.onclick = () => commands[b.dataset.view]();
 
 /* ---------- commands ---------- */
@@ -480,7 +481,7 @@ const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '�
   ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
 function go(id) { if (!Object.hasOwn(commands, id)) return; if (needsFolder.has(id) && !folder) return say('Open a folder first.', true); if ($('ask').open && id !== 'saveBeforeClose') return; if ($('palette').open) $('palette').close(); return commands[id](); }
 // Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), renamed(newPathFor), folder(root), run(terminal, path), theme(),
-// git(element, status) after the Git view is drawn, clash(key) when a file starts or stops having Git's marks,
+// git(element, status) after the Git view is drawn, clash(key) when a file starts or stops having Git's marks, tests('start') and tests('end', { passed, failed }),
 // and from Python's debugger: debugStart(session), debugStop(session), debugGo(session).
 const ctx = {
   $, el, call, send, say, attempt, pref, base, dirOf, ext, ask, css, retro, dark, editor, docs, terms, emit, on: window.tinker.on,

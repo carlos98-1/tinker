@@ -37,7 +37,7 @@ public class Check {
 
     /* ---------- one request ---------- */
     final Map<Path, Source> open = new HashMap<>();
-    final Path root, file;
+    final Path root, file; final List<Path> roots = new ArrayList<>();       // `root` is where this file's package starts; tests also see the code they test, in the others
     final String text;
     final int pos;
     final Map<?, ?> query;
@@ -47,11 +47,12 @@ public class Check {
 
     Check(Map<?, ?> q) throws IOException {
         query = q; root = Paths.get((String) q.get("root"));
+        roots.add(root); for (String r : strings("more")) roots.add(Paths.get(r));
         for (Map.Entry<?, ?> e : ((Map<?, ?>) q.get("open")).entrySet()) { Path p = Paths.get((String) e.getKey()); open.put(p, new Source(p, (String) e.getValue())); }
         String f = (String) q.get("file"); file = f == null ? null : Paths.get(f);
         text = file == null ? "" : open.get(file).text;
         pos = q.get("pos") == null ? 0 : Math.min(((Number) q.get("pos")).intValue(), text.length());
-        DISK.setLocationFromPaths(StandardLocation.SOURCE_PATH, List.of(root));
+        DISK.setLocationFromPaths(StandardLocation.SOURCE_PATH, roots);
         DISK.setLocationFromPaths(StandardLocation.CLASS_PATH, strings("jars").stream().map(Paths::get).collect(Collectors.toList()));
         files = new Files();
     }
@@ -232,7 +233,7 @@ public class Check {
         return out;
     }
     Scope scope(TreePath p) { try { return trees.getScope(p); } catch (RuntimeException | AssertionError e) { return null; } }
-    static final Set<String> USUAL = Set.of("length charAt substring equals contains indexOf split toUpperCase toLowerCase trim format add get set remove size isEmpty put containsKey keySet println print printf nextInt nextLine nextDouble hasNext max min abs random sqrt pow append sort asList parseInt parseDouble valueOf".split(" "));
+    static final Set<String> USUAL = Set.of("assertEquals assertTrue assertFalse assertThrows length charAt substring equals contains indexOf split toUpperCase toLowerCase trim format add get set remove size isEmpty put containsKey keySet println print printf nextInt nextLine nextDouble hasNext max min abs random sqrt pow append sort asList parseInt parseDouble valueOf".split(" "));
     // One line for each name. The other versions of a method are listed beside it.
     void list(DeclaredType t, boolean fixed, boolean ref, Scope scope, List<Map<String, Object>> out) {
         TypeElement owner = (TypeElement) t.asElement(); Map<String, Map<String, Object>> methods = new LinkedHashMap<>();
@@ -283,7 +284,8 @@ public class Check {
         String[] all = { "java.util", "ArrayList List Map HashMap Set HashSet Scanner Arrays Collections Random LinkedList Queue Deque ArrayDeque Stack Vector TreeMap TreeSet Iterator Comparator Optional Objects PriorityQueue LinkedHashMap LinkedHashSet Collection StringJoiner UUID BitSet NoSuchElementException InputMismatchException ConcurrentModificationException EmptyStackException",
             "java.util.stream", "Collectors Stream IntStream", "java.util.function", "Function Predicate Supplier Consumer BiFunction UnaryOperator BinaryOperator",
             "java.io", "File IOException FileReader FileWriter BufferedReader BufferedWriter InputStreamReader PrintWriter FileNotFoundException Serializable", "java.nio.file", "Files Path Paths",
-            "java.time", "LocalDate LocalTime LocalDateTime Duration", "java.math", "BigDecimal BigInteger", "java.text", "DecimalFormat", "java.util.concurrent", "ConcurrentHashMap ExecutorService Executors TimeUnit ThreadLocalRandom", "java.util.concurrent.atomic", "AtomicInteger" };
+            "java.time", "LocalDate LocalTime LocalDateTime Duration", "java.math", "BigDecimal BigInteger", "java.text", "DecimalFormat", "java.util.concurrent", "ConcurrentHashMap ExecutorService Executors TimeUnit ThreadLocalRandom", "java.util.concurrent.atomic", "AtomicInteger",
+            "org.junit.jupiter.api", "Test BeforeEach AfterEach BeforeAll AfterAll DisplayName Nested Disabled Assertions" };
         for (int i = 0; i < all.length; i += 2) for (String n : all[i + 1].split(" ")) COMMON.put(n, all[i]);
     }
     List<Map<String, Object>> names(String repaired, boolean made) throws IOException {
@@ -327,6 +329,16 @@ public class Check {
                 add(e, (DeclaredType) c.asType(), methods, out); if (!isMethod) had.add(n);
             }
             had.addAll(methods.keySet());
+        }
+        // Methods brought in with "import static", such as JUnit's assertEquals.
+        for (ImportTree i : unit.getImports()) if (i.isStatic() && i.getQualifiedIdentifier() instanceof MemberSelectTree) {
+            MemberSelectTree t = (MemberSelectTree) i.getQualifiedIdentifier(); TypeElement c = task.getElements().getTypeElement(t.getExpression().toString()); if (c == null) continue;
+            Map<String, Map<String, Object>> some = new HashMap<>();
+            for (Element e : task.getElements().getAllMembers(c)) {
+                String n = e.getSimpleName().toString(); if (!e.getModifiers().containsAll(Set.of(Modifier.STATIC, Modifier.PUBLIC)) || !e.getKind().isField() && e.getKind() != ElementKind.METHOD || had.contains(n) || !t.getIdentifier().contentEquals("*") && !t.getIdentifier().contentEquals(n)) continue;
+                add(e, (DeclaredType) c.asType(), some, out);
+            }
+            had.addAll(some.keySet());
         }
         return out;
     }
@@ -426,13 +438,15 @@ public class Check {
     class Files extends ForwardingJavaFileManager<StandardJavaFileManager> {
         Files() { super(DISK); }
         Path path(JavaFileObject f) { if (f instanceof Source) return ((Source) f).path; try { return DISK.asPath(f); } catch (RuntimeException e) { return Paths.get(f.toUri()); } }
+        // The closest of the folders it is in, as src/test may be inside src.
+        Path home(Path p) { Path best = null; for (Path r : roots) if (p.startsWith(r) && (best == null || r.getNameCount() > best.getNameCount())) best = r; return best; }
         @Override public Iterable<JavaFileObject> list(Location l, String pkg, Set<JavaFileObject.Kind> kinds, boolean deep) throws IOException {
             Iterable<JavaFileObject> all = super.list(l, pkg, kinds, deep); if (l != StandardLocation.SOURCE_PATH) return all;
             List<JavaFileObject> out = new ArrayList<>(); for (JavaFileObject f : all) { Source s = open.get(path(f)); out.add(s != null ? s : f); } return out;
         }
-        @Override public String inferBinaryName(Location l, JavaFileObject f) { if (!(f instanceof Source)) return super.inferBinaryName(l, f); String s = root.relativize(((Source) f).path).toString(); return s.substring(0, s.length() - 5).replace(File.separatorChar, '.'); }
+        @Override public String inferBinaryName(Location l, JavaFileObject f) { if (!(f instanceof Source)) return super.inferBinaryName(l, f); String s = home(((Source) f).path).relativize(((Source) f).path).toString(); return s.substring(0, s.length() - 5).replace(File.separatorChar, '.'); }
         @Override public boolean isSameFile(FileObject a, FileObject b) { return a instanceof Source || b instanceof Source ? a instanceof JavaFileObject && b instanceof JavaFileObject && path((JavaFileObject) a).equals(path((JavaFileObject) b)) : super.isSameFile(a, b); }
-        @Override public boolean contains(Location l, FileObject f) throws IOException { return f instanceof Source ? l == StandardLocation.SOURCE_PATH && ((Source) f).path.startsWith(root) : super.contains(l, f); }
+        @Override public boolean contains(Location l, FileObject f) throws IOException { return f instanceof Source ? l == StandardLocation.SOURCE_PATH && home(((Source) f).path) != null : super.contains(l, f); }
         @Override public JavaFileObject getJavaFileForOutput(Location l, String n, JavaFileObject.Kind k, FileObject s) { throw new UnsupportedOperationException(); }
         @Override public void close() { /* shared by every request */ }
     }

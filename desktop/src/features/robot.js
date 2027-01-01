@@ -72,7 +72,7 @@ export default ctx => {
   card.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
   function crashed(c, where) { last = { ...c, where }; feel('worried', where ? `${c.name}, line ${where.line}` : c.name, where); bot.title = 'What does this mean?'; bot.setAttribute('aria-label', `Robot: ${bubble.textContent}. Explain it.`); }
 
-  bot.onclick = async () => { if (!card.hidden) return shut(); if (mood === 'worried' && last) { const s = spot; if (s) await open(s.path, s.line); feel('idle'); teach(); } else if (spot) { const s = spot; await open(s.path, s.line); feel('idle'); } else if (mood !== 'running') feel('happy', ['Hello!', 'Beep boop.', 'You’ve got this.', 'Nice code.'][Math.floor(Math.random() * 4)]); };
+  bot.onclick = async () => { if (!card.hidden) return shut(); if (mood === 'worried' && last) { const s = spot; if (s) await open(s.path, s.line); feel('idle'); teach(); } else if (mood === 'worried' && !spot) { feel('idle'); ctx.go('tests'); } else if (spot) { const s = spot; await open(s.path, s.line); feel('idle'); } else if (mood !== 'running') feel('happy', ['Hello!', 'Beep boop.', 'You’ve got this.', 'Nice code.'][Math.floor(Math.random() * 4)]); };
   bot.onmousedown = e => e.preventDefault();
   addEventListener('keydown', () => { if (mood === 'asleep') feel('idle'); }, true);
 

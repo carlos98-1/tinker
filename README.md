@@ -37,7 +37,7 @@ Each launch starts with a clean project. Earlier work is under **Past projects**
 
 ## Tinker for Mac
 
-The Mac app adds real folders, a terminal, Git, search across files and Python and Java debugging. It uses the Python, Java and Git installed on your Mac. To install it, paste this into Terminal:
+The Mac app adds real folders, a terminal, Git, search across files and Python and Java debugging. The Tests tab runs JUnit, unittest and pytest tests, marks each one beside its code and says in plain words why a test failed. It uses the Python, Java and Git installed on your Mac. To install it, paste this into Terminal:
 
 ```bash
 curl -fsSL https://carlos98-1.github.io/tinker/desktop/install.sh | bash
@@ -64,4 +64,4 @@ The code is in `desktop/`, and `npm run build` packs it into `docs/desktop/`. `.
 - Packages such as numpy and pandas download the first time a program imports them, so that needs internet.
 - Only text files can be imported.
 
-The Java engine comes from `@live-codes/java-wasm`. Its licences are in `docs/java/`. Python checking in the Mac app uses [Pyright](https://github.com/microsoft/pyright) and [pandas-stubs](https://github.com/pandas-dev/pandas-stubs), with their licences in the app.
+The Java engine comes from `@live-codes/java-wasm`. Its licences are in `docs/java/`. Python checking in the Mac app uses [Pyright](https://github.com/microsoft/pyright) and [pandas-stubs](https://github.com/pandas-dev/pandas-stubs), with their licences in the app. Java tests run with [JUnit](https://junit.org) 5 (Eclipse Public License 2.0), which also brings JUnit 4; its licences are in the app too.

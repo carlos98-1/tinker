@@ -1,11 +1,10 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "news": [
-    "Mistakes in Python and Java are underlined as you type, with better suggestions",
-    "A debugger for Java, with a panel showing your variables",
-    "CSV files open as tables, and Python charts open inside Tinker",
-    "A robot that watches your programs run",
-    "Updates install from inside Tinker"
+    "A test button for Java and Python, with green ticks and red crosses",
+    "Group projects on GitHub: copy, share, pull, and settle clashes side by side",
+    "The variables panel now works for Python too",
+    "Click the robot after a crash and it explains the error, with hints"
   ],
-  "installer": "65bd49106abfdcf362d73a37c865cb0c0a868af0a56215616af894170463b3cf"
+  "installer": "f69d578be880cd5d5a555b8dcdbe140d5832353e84a0ca9ee32e637a74703da2"
 }
