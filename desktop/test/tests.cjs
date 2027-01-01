@@ -41,7 +41,7 @@ class TillTest {
     }
 }
 `};
-const hasJava=()=>{try{return /\d/.test(cp.execSync(process.platform==='darwin'?'/usr/libexec/java_home -F -v 11+ 2>/dev/null':'javac -version 2>&1').toString())}catch{return false}};
+const hasJava=()=>{if(process.env.JAVA_HOME&&fs.existsSync(process.env.JAVA_HOME+'/bin/javac'))return true;try{return /\d/.test(cp.execSync(process.platform==='darwin'?'/usr/libexec/java_home -F -v 11+ 2>/dev/null':'javac -version 2>&1').toString())}catch{return false}};
 (async()=>{
 await go('tests',d=>put(d,{'calc.py':calc,'test_calc.py':pyt,'my tests/test_loop.py':'import unittest\n\nclass TestLoop(unittest.TestCase):\n    def test_forever(self):\n        while True:\n            pass\n'}),async h=>{const {p,ok}=h;
 const row=t=>p.locator('#t-tree .open',{hasText:t}).first(),label=t=>row(t).getAttribute('aria-label',{timeout:400}).catch(()=>''),sum=()=>p.locator('#t-sum').innerText(),is=(t,re,ms=15000)=>h.until(async()=>re.test(await label(t)),ms),info=()=>p.locator('#t-info').innerText({timeout:400}).catch(()=>'');
@@ -50,7 +50,7 @@ await h.file('test_calc.py');await p.waitForSelector('#editor .cm-line');
 ok('marks beside the tests',await h.until(async()=>await p.locator('.cm-tests .t-sign').count()===6),await p.locator('.cm-tests .t-sign').count());
 ok('no marks in other files',await(async()=>{await h.file('calc.py');await h.until(async()=>/def add/.test(await h.text()));return await p.locator('.cm-tests .t-sign').count()===0})());
 await h.cmd('tests');ok('lists the tests',await h.until(async()=>/6 tests/.test(await sum())),await sum());ok('tree',await row('test_calc.py').isVisible()&&await row('TestCalc').isVisible()&&await row('test_add').isVisible());
-await p.locator('#t-tree .node',{hasText:'TestCalc'}).first().hover();await p.locator('#t-tree button[aria-label="Run TestCalc"]').click();await doneRun();
+await p.locator('#t-tree .node',{hasText:'TestCalc'}).first().hover();await p.locator('#t-tree button[aria-label="Run TestCalc"]').click();await h.until(async()=>/skipped/.test(await sum()),20000);await doneRun();
 ok('summary',/1 passed, 3 failed, 1 skipped/.test(await sum()),await sum());ok('passed',/passed/.test(await label('test_zero')),await label('test_zero'));ok('skipped',/skipped/.test(await label('test_later')));
 await row('test_add').click();ok('says what was expected',await h.until(async()=>/Expected 8 but got 4/.test(await info())),await info());
 ok('opens the failing line',await h.until(async()=>/assertEqual\(add\(6/.test(await p.locator('.cm-activeLine').innerText({timeout:300}).catch(()=>''))),await p.locator('.cm-activeLine').allInnerTexts());
@@ -79,5 +79,5 @@ await h.write(java['src/test/java/shop/TillTest.java'].replace('Till.total(1) > 
 ok('compile error in words',await h.until(async()=>/couldn’t run/.test(await p.locator('#t-info').innerText({timeout:300}).catch(()=>'')),30000),[await p.locator('#t-info').innerText({timeout:300}).catch(()=>''),await h.msg()]);await h.shot('tests-compile');
 ok('checking knows JUnit',await h.until(async()=>(await p.locator('.cm-lintRange-error').allInnerTexts()).join()==='Till.sum',30000),await p.locator('.cm-lintRange-error').allInnerTexts());
 await p.locator('.cm-line',{hasText:'Till.sum'}).click();await p.keyboard.press('End');await p.keyboard.press('Enter');await p.keyboard.type('assertEq');ok('suggests assertEquals',await h.until(async()=>/assertEquals/.test((await p.locator('.cm-tooltip-autocomplete').allInnerTexts()).join()),15000));
-});else console.log('tests java: no JDK here, skipped');
+});else console.log('tests java: '+(process.env.CI?'FAIL':'skipped,')+' no JDK here');
 })();
