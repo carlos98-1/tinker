@@ -9,7 +9,7 @@
 
 :root[data-theme=retro]{
   --bg:#fff;--panel:#ece9d8;--sunk:#fff;--ink:#000;--dim:#5c5a50;--line:#aca899;--go:#2b8a34;--go-ink:#fff;--sel:#c6d5f7;--err:#c4210f;--link:#0033cc;
-  --kw:#0000f0;--str:#7a0fe0;--strw:700;--num:#e02a1f;--com:#2f7d32;--comst:normal;--fn:#0000f0;--ty:#00707a;--attr:#e02a1f;
+  --new:#2b8a34;--kw:#0000f0;--str:#7a0fe0;--strw:700;--num:#e02a1f;--com:#2f7d32;--comst:normal;--fn:#0000f0;--ty:#00707a;--attr:#e02a1f;
   --mono:"Courier New",Courier,"Liberation Mono",monospace;--ui:Tahoma,Geneva,Verdana,"DejaVu Sans",sans-serif;
   --top:90px;--edge:4px;--hi:#fff;--lo:#aca899;color-scheme:light;
 }
@@ -74,7 +74,8 @@
 
 /* editor */
 [data-theme=retro] #main{background:var(--panel)}
-[data-theme=retro] #editor,[data-theme=retro] #none{background:#fff;border:2px solid;border-color:#7f7c6e #fff #fff #7f7c6e;margin-right:4px}
+[data-theme=retro] .half+.half{border:0}
+[data-theme=retro] #editor,[data-theme=retro] #editor2,[data-theme=retro] #none{background:#fff;border:2px solid;border-color:#7f7c6e #fff #fff #7f7c6e;margin-right:4px}
 [data-theme=retro] .cm-editor .cm-scroller{line-height:1.300}
 [data-theme=retro] .cm-editor .cm-content{padding:0;caret-color:#7a0fe0}
 [data-theme=retro] .cm-editor .cm-cursor{border-left:1px solid #7a0fe0}

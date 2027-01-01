@@ -1,7 +1,7 @@
 {
   "name": "tinker-desktop",
   "productName": "Tinker",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Tinker for Mac: a code editor with real folders, a terminal, Git and debugging",
   "scripts": {
@@ -9,9 +9,9 @@
     "start": "electron app"
   },
   "news": [
-    "A test button for Java and Python, with green ticks and red crosses",
-    "Group projects on GitHub: copy, share, pull, and settle clashes side by side",
-    "The variables panel now works for Python too",
-    "Click the robot after a crash and it explains the error, with hints"
+    "Rename a variable, method or class everywhere at once: put the cursor on it and press F2",
+    "Tidy Up Code fixes your spacing and indentation: Shift+Option+F",
+    "Earlier Versions: see what a file looked like before, and bring it back",
+    "Two files side by side: Cmd+\\, or hold Option and click a file"
   ]
 }

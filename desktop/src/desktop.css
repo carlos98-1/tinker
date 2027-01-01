@@ -51,5 +51,10 @@
 .cm-bp{width:14px;cursor:pointer}.cm-bp .cm-gutterElement::after{content:"";display:block;width:9px;height:9px;border-radius:50%;margin:.38em auto 0}
 .cm-bp .cm-gutterElement:hover::after{background:color-mix(in srgb,var(--err) 40%,transparent)}.cm-bp .cm-gutterElement.on::after{background:var(--err)}
 .cm-stopped{background:color-mix(in srgb,var(--go) 30%,transparent)!important}
-.cm-changedLine,.cm-insertedLine{background:color-mix(in srgb,var(--str) 14%,transparent)!important}.cm-deletedChunk{background:color-mix(in srgb,var(--err) 12%,transparent)!important}
+.cm-changedLine,.cm-insertedLine{background:color-mix(in srgb,var(--new,var(--str)) 14%,transparent)!important}.cm-deletedChunk{background:color-mix(in srgb,var(--err) 12%,transparent)!important}
+#halves{flex:1;min-height:0;display:flex}.half{flex:1;min-width:0;display:flex;flex-direction:column}#halves[hidden],.half[hidden]{display:none}
+#editor2{flex:1;min-height:0;overflow:hidden}.half+.half{border-left:1px solid var(--line)}
+.half-name{margin:0;padding:3px 10px;font-size:12px;color:var(--dim);background:var(--panel);display:flex;gap:8px;align-items:center;user-select:none;flex:none}.half-name[hidden]{display:none}
+.half-name b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.half.here .half-name{color:var(--ink);box-shadow:inset 0 -2px var(--go)}
+.half-name .x{border:0;background:none;color:inherit;padding:0 5px;font-size:15px;line-height:1.2}.tab.beside .name{font-style:italic}
 #pane { flex: 1; min-height: 0; overflow: auto; }

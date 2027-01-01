@@ -11,4 +11,6 @@ import github from './github.js';
 import robot from './robot.js';
 import update from './update.js';
 import tests from './tests.js';
-export default [check, jdebug, pydebug, data, github, robot, update, tests];
+import history from './history.js';
+import tidy from './tidy.js';
+export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy];

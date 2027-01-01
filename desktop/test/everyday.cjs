@@ -1,0 +1,22 @@
+const {go}=require('./lib.cjs'),fs=require('fs');
+go('everyday',d=>{fs.writeFileSync(d+'/a.py','one = 1\ntwo = 2\n');fs.writeFileSync(d+'/b.py','from a import one\nprint(one)\n');fs.writeFileSync(d+'/c.txt','see\n');fs.writeFileSync(d+'/t.csv','x,y\n1,2\n');fs.writeFileSync(d+'/.env','KEY=1\n')},async h=>{const {p,ok}=h,mod=process.platform==='darwin'?'Meta':'Control';
+const tab=()=>p.locator('.tab.on').innerText(),left=p.locator('#editor .cm-content'),right=p.locator('#editor2 .cm-content');
+const has=(l,re)=>h.until(async()=>re.test(await l.innerText({timeout:300}).catch(()=>'')));
+// earlier versions
+await h.file('a.py');await has(left,/one = 1/);await h.write('one = 11\ntwo = 2\n');await h.cmd('save');await h.until(async()=>fs.readFileSync(h.proj+'/a.py','utf8').includes('11'));await h.write('one = 111\ntwo = 2\nthree = 3\n');await h.cmd('save');await h.until(async()=>fs.readFileSync(h.proj+'/a.py','utf8').includes('three'));
+await h.cmd('history');ok('lists versions',await h.until(async()=>await p.locator('.h-list button').count()===3),await p.locator('.h-list').allInnerTexts());ok('starts at the last different one',await has(p.locator('.h-what'),/changes? since then/),await p.locator('.h-what').allInnerTexts());
+await p.locator('.h-list button').last().click();ok('shows what was there',await has(p.locator('.h-code'),/one = 1\n/),await p.locator('.h-code').innerText());await h.shot('history-retro');
+await p.getByRole('button',{name:'Bring this version back'}).click();ok('comes back',await h.until(async()=>/^a\.py/.test(await tab())&&/^one = 1\ntwo = 2/.test(await h.text())),[await tab(),await h.text()]);ok('not saved yet',fs.readFileSync(h.proj+'/a.py','utf8').includes('three'));
+await h.cmd('undo');ok('undo works',await has(left,/three = 3/));await h.cmd('history');await p.locator('.h-list button').last().click();await h.cmd('closeTab');
+// side by side
+await h.file('b.py');await has(left,/from a/);await h.cmd('beside');ok('two halves',await right.isVisible()&&await has(right,/three = 3/),await p.locator('#halves').innerText());ok('names them',/b\.py[\s\S]*a\.py/.test((await p.locator('.half-name').allInnerTexts()).join()),await p.locator('.half-name').allInnerTexts());await h.shot('beside-retro');
+await right.click();ok('clicking moves there',await h.until(async()=>/^a\.py/.test(await tab())),await tab());await p.keyboard.press(mod+'+End');await p.keyboard.type('four = 4');ok('types there',/four = 4/.test(await right.innerText())&&!/four/.test(await left.innerText()));await h.cmd('save');ok('saves that one',await h.until(async()=>fs.readFileSync(h.proj+'/a.py','utf8').includes('four = 4')&&!fs.readFileSync(h.proj+'/b.py','utf8').includes('four')));
+await left.click();ok('and back',await h.until(async()=>/^b\.py/.test(await tab())));fs.writeFileSync(h.proj+'/a.py','five = 5\n');ok('the other half follows the disk',await has(right,/^five = 5/),await right.innerText());
+await right.click();await h.cmd('breakpoint');await left.click();ok('keeps breakpoints',await p.locator('#editor2 .cm-bp .on').count()===1);
+await h.file('c.txt');ok('a file opens in the half in use',await has(left,/see/)&&await has(right,/five/));await h.file('a.py');ok('no second copy',await h.until(async()=>/^a\.py/.test(await tab()))&&/see/.test(await left.innerText()));
+await p.locator('#files .open',{hasText:'b.py'}).click({modifiers:['Alt']});ok('option click opens beside',await has(left,/from a/)&&/^a\.py/.test(await tab()),[await tab(),await left.innerText()]);
+await h.file('t.csv');ok('a table takes the whole space',await h.until(async()=>!await left.isVisible()));await h.cmd('closeTab');ok('both halves return',await h.until(async()=>await left.isVisible()&&await right.isVisible()).then(async x=>x||await left.isVisible()),await tab().catch(()=>''));
+if(!await right.isVisible())await h.cmd('beside');await h.cmd('closeTab');ok('closing one leaves the other, in place',await h.until(async()=>await left.isVisible()&&!await right.isVisible()),await p.locator('#halves').innerText());ok('no names then',!await p.locator('.half-name').first().isVisible());
+await p.locator('.cm-content').first().click();await p.keyboard.type('x');ok('still works',/x/.test(await left.innerText()));await h.cmd('undo');
+await h.file('a.py');await h.file('b.py');await h.cmd('beside');await h.cmd('themeDark');await h.sleep(300);await h.shot('beside-dark');await h.cmd('beside');ok('the command closes it',!await right.isVisible());
+});

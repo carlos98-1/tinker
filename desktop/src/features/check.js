@@ -172,6 +172,9 @@ export default ctx => {
     mousemove(e, view) { point(view, held(e) && !view.state.readOnly); }, keyup(e, view) { point(view, false); }, mouseleave(e, view) { point(view, false); },
   });
 
+  // For Rename Everywhere, which needs every open file as it is now.
+  ctx.recheck = () => soon(50);
+  ctx.planRename = async (pos, to) => { const k = ctx.active; sync(); const d = known.get(k); return d ? ctx.call('checkRename', k, d.version, d.doc.toString(), pos, to) : null; };
   ctx.on('changed', () => soon(700));       // files changed by Git or another app are read again just before this
   return {
     extensions: path => langOf(path) ? [autocompletion({ override: [suggest] }), linter(null, { hoverTime: 250 }), hover, badLines, inside, Prec.high(clicks),

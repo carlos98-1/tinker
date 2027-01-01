@@ -33,7 +33,7 @@ export default ctx => {
   const { $, el, call, pref, base, dirOf, open } = ctx;
   const cv = Object.assign(document.createElement('canvas'), { width: 15, height: 12 }), g = cv.getContext('2d');
   const bubble = el('span', { className: 'say' }), bot = el('button', { id: 'robot', type: 'button', hidden: pref('robot') === false }, bubble, cv);
-  $('editor').parentElement.insertBefore(el('div', { id: 'perch' }, bot), $('split'));
+  $('split').before(el('div', { id: 'perch' }, bot));
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let mood = 'idle', timer = 0, nap = 0, spot = null, watching = 0;
   function draw(face) {
@@ -67,7 +67,7 @@ export default ctx => {
     const go = e.where && el('button', { textContent: `Go to line ${e.where.line}`, onclick: () => open(e.where.path, e.where.line) });
     card.replaceChildren(el('header', {}, el('b', { textContent: e.name + (e.where ? `, ${base(e.where.path)} line ${e.where.line}` : '') }), el('button', { className: 'x', textContent: '×', title: 'Close', onclick: shut, aria: { label: 'Close' } })),
       el('p', { textContent: what }), list, el('footer', {}, more, ...(go ? [go] : [])));
-    label(); card.style.maxHeight = Math.max(150, $('editor').clientHeight - 60) + 'px'; card.hidden = false; card.focus();
+    label(); card.style.maxHeight = Math.max(150, $('halves').clientHeight - 60) + 'px'; card.hidden = false; card.focus();
   }
   card.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
   function crashed(c, where) { last = { ...c, where }; feel('worried', where ? `${c.name}, line ${where.line}` : c.name, where); bot.title = 'What does this mean?'; bot.setAttribute('aria-label', `Robot: ${bubble.textContent}. Explain it.`); }

@@ -1,10 +1,10 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "news": [
-    "A test button for Java and Python, with green ticks and red crosses",
-    "Group projects on GitHub: copy, share, pull, and settle clashes side by side",
-    "The variables panel now works for Python too",
-    "Click the robot after a crash and it explains the error, with hints"
+    "Rename a variable, method or class everywhere at once: put the cursor on it and press F2",
+    "Tidy Up Code fixes your spacing and indentation: Shift+Option+F",
+    "Earlier Versions: see what a file looked like before, and bring it back",
+    "Two files side by side: Cmd+\\, or hold Option and click a file"
   ],
-  "installer": "f69d578be880cd5d5a555b8dcdbe140d5832353e84a0ca9ee32e637a74703da2"
+  "installer": "07ef38d1648c12b3d89d5571ecdaf63a44f38132e75b74a58cd2ffe578700b8b"
 }

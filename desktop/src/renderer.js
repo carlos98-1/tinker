@@ -48,38 +48,89 @@ const textOf = k => stateOf(k).doc.toString();
 const parts = [], emit = (event, ...a) => { for (const f of parts) try { f.on?.[event]?.(...a); } catch (e) { console.error(e); } };
 const isDirty = k => { const d = docs.get(k); return !d.diff && d.dirty; };
 
-const editor = createEditor($('editor'), {
+// Two halves, the second only there while two files are side by side. `editor` always means the one being worked in, which shows the
+// active tab. The other shows `beside`, whose doc.state then stands for what that half shows, so features needn't know about it.
+let at = 0, beside = null;
+const halves = ['editor', 'editor2'].map(id => ({ box: $(id).parentElement, ed: createEditor($(id), {
   onChange: text => { const d = cur(); if (!d || d.diff) return; const was = d.dirty; d.dirty = text !== d.saved; if (was !== d.dirty) drawTabs(); },
   onRun: () => commands.run(), onSave: () => commands.save(),
   extra: path => [breakpoints, indents, ...parts.map(f => f.extensions?.(path) || []), EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) place(); })],
+}) }));
+const editor = { get view() { return halves[at].ed.view; }, state: halves[0].ed.state, goTo: line => halves[at].ed.goTo(line) };
+function put(view, state) { const { scrollTop, scrollLeft } = view.scrollDOM; view.setState(state); view.scrollDOM.scrollTop = scrollTop; view.scrollDOM.scrollLeft = scrollLeft; }
+const loose = k => { const d = docs.get(k); if (d) Object.defineProperty(d, 'state', { value: d.state, writable: true, configurable: true, enumerable: true }); };
+function pin(k, view) { Object.defineProperty(docs.get(k), 'state', { get: () => view.state, set: s => put(view, s), configurable: true, enumerable: true }); }
+// Work moves to the other half: the two tabs trade places, and nothing on the page does.
+function cross() {
+  if (!beside) return;
+  const was = active, view = editor.view; if (!cur().pane) docs.get(was).state = view.state;
+  at = 1 - at; loose(beside); active = beside; beside = was; pin(was, view);
+  drawHalves(); drawTabs(); drawTree(); place(); emit('show', active);
+}
+halves.forEach((h, i) => { for (const e of ['focusin', 'pointerdown']) h.box.addEventListener(e, e => { if (i !== at && !e.target.closest('.half-name .x')) cross(); }, true); });
+halves[1].box.remove();
+function drawHalves() {
+  halves.forEach((h, i) => {
+    const k = i === at ? active : beside, name = h.box.querySelector('.half-name'); if (i) { if (!beside) h.box.remove(); else if (!h.box.isConnected) $('halves').append(h.box); } h.box.hidden = false; h.box.classList.toggle('here', !!beside && i === at);
+    name.hidden = !beside; if (beside && k) name.replaceChildren(el('b', { textContent: docs.get(k).label || docs.get(k).path }), el('button', { className: 'x', textContent: '×', title: 'Show only the other file', onclick: () => { if (i === at) cross(); alone(); editor.view.focus(); }, aria: { label: 'Close this half' } }));
+  });
+}
+// Back to one file. It always ends up in the first half.
+function alone() {
+  if (!beside) return;
+  const other = halves[1 - at].ed.view; loose(beside); beside = null; other.setState(editor.state('', ''));
+  if (at) { const was = editor.view, scroll = was.scrollSnapshot(); at = 0; editor.view.setState(was.state); editor.view.dispatch({ effects: scroll }); was.setState(editor.state('', '')); }
+  drawHalves(); drawTabs();
+}
+const seenTabs = [];          // most recent last
+function putBeside(key) {
+  if (key === active || docs.get(key)?.pane || !active || cur().pane) return;
+  if (beside) loose(beside);
+  const view = halves[1 - at].ed.view; view.setState(docs.get(key).state); beside = key; pin(key, view); drawHalves(); drawTabs();
+}
+const openBeside = attempt(async path => {
+  if (!active || cur().pane || path === active) return open(path);
+  if (!docs.has(path) && opener(path)) return say('Only text files can go side by side.', true);
+  await load(path); if (!tabs.includes(path)) tabs.push(path); putBeside(path);
 });
+function toggleBeside() {
+  if (beside) { alone(); return editor.view.focus(); }
+  const other = [...seenTabs].reverse().find(k => k !== active && docs.has(k) && !docs.get(k).pane);
+  if (!active || cur().pane || !other) return say('Open two files first. Or hold Option and click a file in the list to open it beside this one.');
+  putBeside(other); editor.view.focus();
+}
 function place() { const s = editor.view.state, h = s.selection.main.head, l = s.doc.lineAt(h); const sel = s.selection.ranges.reduce((n, r) => n + r.to - r.from, 0);
   $('where').textContent = !active || cur().pane ? '' : retro() ? `Ln : ${l.number}   Col : ${h - l.from + 1}   Sel : ${sel}` : `Line ${l.number}, column ${h - l.from + 1}`;
   $('length').textContent = active && !cur().pane ? `length : ${s.doc.length}   lines : ${s.doc.lines}` : ''; }
 
 function show(key) {
+  if (key && key === beside) { if (active && !cur().pane) { cross(); return editor.view.focus(); } alone(); }
+  if (key) { const i = seenTabs.indexOf(key); if (i >= 0) seenTabs.splice(i, 1); seenTabs.push(key); }
   if (active && docs.has(active) && !cur().pane) docs.get(active).state = editor.view.state;
   active = key; const pane = key && docs.get(key).pane;
   if (key && !pane) editor.view.setState(docs.get(key).state);
-  $('editor').hidden = !key || !!pane; $('none').hidden = !!key; $('pane').hidden = !pane; $('pane').replaceChildren(...(pane ? [pane] : []));
+  $('halves').hidden = !key || !!pane; drawHalves(); $('none').hidden = !!key; $('pane').hidden = !pane; $('pane').replaceChildren(...(pane ? [pane] : []));
   drawTabs(); drawTree(); place(); emit('show', key);
 }
 const opener = (path, line) => parts.map(f => f.opens?.(path, line)).find(Boolean);
 const open = attempt(async (path, line) => {      // line 0 = as text, at the top
   const own = !docs.has(path) && opener(path, line); if (own) return await own();
-  if (!docs.has(path)) {
-    const { text, mtime } = await call('read', path);
-    if (!docs.has(path)) docs.set(path, { path, saved: text.replace(/\r\n?/g, '\n'), crlf: text.includes('\r\n'), mtime, dirty: false, state: editor.state(path, text) });
-  }
+  await load(path);
   if (!tabs.includes(path)) tabs.push(path);
   show(path);
   if (line) editor.goTo(line); else editor.view.focus();
 });
+async function load(path) {
+  if (docs.has(path)) return;
+  const { text, mtime } = await call('read', path);
+  if (!docs.has(path)) docs.set(path, { path, saved: text.replace(/\r\n?/g, '\n'), crlf: text.includes('\r\n'), mtime, dirty: false, state: editor.state(path, text) });
+}
 const openDiff = attempt(async (path, staged) => {
   const { before, after } = await call('gitOriginal', path, staged);
   showDiff(`diff:${staged ? 'staged' : 'changed'}:${path}`, path, before, after);
 });
 function showDiff(key, path, before, after, label) {
+  if (key === beside) alone();
   docs.set(key, { path, label, diff: true, state: editor.state(path, after, [unifiedMergeView({ original: before, mergeControls: false, collapseUnchanged: { margin: 3, minSize: 6 } }), EditorState.readOnly.of(true)]) });
   if (!tabs.includes(key)) tabs.push(key);
   if (active === key) active = null;
@@ -115,6 +166,7 @@ async function closeTab(key = active) {
 }
 function drop(key) {
   const i = tabs.indexOf(key); if (i < 0) return;
+  if (key === beside) alone(); else if (key === active && beside && !cur().pane) { cross(); alone(); }
   tabs.splice(i, 1); docs.get(key).onclose?.(); docs.delete(key); emit('closed', key);
   if (key === active) { active = null; show(tabs[Math.min(i, tabs.length - 1)] || null); } else drawTabs();
 }
@@ -123,8 +175,8 @@ async function closeAll() { for (const k of [...tabs]) if (!await closeTab(k)) r
 function drawTabs() {
   $('tabs').replaceChildren(...tabs.map(k => {
     const d = docs.get(k), twin = tabs.some(o => o !== k && !docs.get(o).diff && !d.diff && base(docs.get(o).path) === base(d.path));
-    return el('div', { className: 'tab' + (k === active ? ' on' : '') + (isDirty(k) ? ' dirty' : '') },
-      el('button', { className: 'name', title: d.path, textContent: d.label || (twin ? d.path : base(d.path)) + (d.diff ? ' (changes)' : ''), onclick: () => show(k), aria: { role: 'tab', selected: k === active } }),
+    return el('div', { className: 'tab' + (k === active ? ' on' : k === beside ? ' beside' : '') + (isDirty(k) ? ' dirty' : '') },
+      el('button', { className: 'name', title: d.path, textContent: d.label || (twin ? d.path : base(d.path)) + (d.diff ? ' (changes)' : ''), onclick: e => e.altKey && k !== beside ? openTabBeside(k) : show(k), aria: { role: 'tab', selected: k === active } }),
       el('button', { className: 'x', textContent: '×', onclick: () => closeTab(k), aria: { label: 'Close ' + base(d.path) } }));
   }));
   $('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -138,6 +190,7 @@ function drawTabs() {
   send('unsaved', tabs.some(isDirty));
   if (folder) { const file = k => docs.get(k)?.diff && !k.startsWith('file:') ? null : docs.get(k)?.path; pref('tabs:' + folder, { tabs: tabs.map(file).filter(Boolean), active: active && file(active) }); }
 }
+const openTabBeside = k => putBeside(k);
 // Pick up edits made by other apps, Git or your own programs.
 const refreshOpen = async () => {
   for (const k of [...tabs]) {
@@ -167,7 +220,7 @@ function drawTree() {
   const add = (d, depth) => {
     for (const { name, dir } of listing.get(d) || []) {
       const p = d ? d + '/' + name : name, openDir = expanded.has(p), kind = marks.get(p);
-      const b = el('button', { className: 'open' + (kind ? ' g-' + kind : ''), title: p, onclick: () => { if (!dir) return open(p); openDir ? expanded.delete(p) : expanded.add(p); loadTree(); }, aria: dir ? { role: 'treeitem', expanded: openDir } : { role: 'treeitem' } },
+      const b = el('button', { className: 'open' + (kind ? ' g-' + kind : ''), title: p, onclick: e => { if (!dir) return e.altKey ? openBeside(p) : open(p); openDir ? expanded.delete(p) : expanded.add(p); loadTree(); }, aria: dir ? { role: 'treeitem', expanded: openDir } : { role: 'treeitem' } },
         el('span', { className: 'tw', textContent: dir ? (openDir ? '▾' : '▸') : '' }), ...(dir ? [] : [mark(name)]), name);
       b.style.paddingLeft = 6 + depth * 13 + 'px'; b.dataset.path = p;
       const act = (t, f) => el('button', { className: 'act', textContent: t, onclick: attempt(f), aria: { label: `${t} ${p}` } });
@@ -191,11 +244,14 @@ const newFile = attempt(async (at = active && !cur().diff && dirOf(cur().path) ?
 async function rename(p) {
   const r = await ask({ title: 'Rename', fields: [{ label: 'New name', value: p }], yes: 'Rename' });
   if (!r || r[0] === p) return;
-  await call('rename', p, r[0]);
-  const moved = k => k === p ? r[0] : k.startsWith(p + '/') ? r[0] + k.slice(p.length) : k;
+  await move(p, r[0]);
+}
+async function move(p, to) {
+  await call('rename', p, to);
+  const moved = k => k === p ? to : k.startsWith(p + '/') ? to + k.slice(p.length) : k;
   if (active) docs.get(active).state = editor.view.state;
   for (const k of [...tabs]) { const n = moved(k); if (n !== k) { const d = docs.get(k), text = d.state.doc.toString(); docs.delete(k); d.path = n; d.state = editor.state(n, text); docs.set(n, d); } }
-  tabs = tabs.map(moved); expanded = new Set([...expanded].map(moved));
+  tabs = tabs.map(moved); if (beside) { beside = moved(beside); pin(beside, halves[1 - at].ed.view); } expanded = new Set([...expanded].map(moved));
   const a = active && moved(active); active = null; show(a); loadTree(); emit('renamed', moved);
 }
 async function remove(p, dir) {
@@ -442,7 +498,7 @@ const openFolder = attempt(async path => {
   if (!path || !await closeAllKeeping()) return;
   const r = await call('openFolder', path);
   for (const t of [...terms.values()]) send('termClose', t.id);
-  docs.clear(); tabs = []; active = null; folder = r.root; status = null; draft = ''; expanded = new Set(); $('hits').replaceChildren(); $('q').value = ''; $('q-count').textContent = '';
+  alone(); docs.clear(); tabs = []; active = null; folder = r.root; status = null; draft = ''; expanded = new Set(); $('hits').replaceChildren(); $('q').value = ''; $('q-count').textContent = '';
   emit('folder', r.root); $('folder').textContent = r.name; $('folder').title = r.root; $('welcome').hidden = true;
   const was = pref('tabs:' + folder);
   view('files'); show(null); await loadTree(); refreshGit();
@@ -465,7 +521,7 @@ for (const b of $('views').children) b.onclick = () => commands[b.dataset.view](
 const needsFolder = new Set(['newFile', 'quickOpen', 'search', 'git', 'files', 'run', 'debug', 'terminal', 'newTerminal', 'closeFolder']);
 const commands = {
   newFile: () => newFile(), newProject: attempt(async () => openFolder(await call('newFolder'))), openFolder: attempt(async () => openFolder(await call('pickFolder'))),
-  async closeFolder() { if (!await closeAllKeeping()) return; for (const t of terms.values()) send('termClose', t.id); docs.clear(); tabs = []; active = null; folder = null; await call('closeFolder'); show(null); welcome(); },
+  async closeFolder() { if (!await closeAllKeeping()) return; for (const t of terms.values()) send('termClose', t.id); alone(); docs.clear(); tabs = []; active = null; folder = null; await call('closeFolder'); show(null); welcome(); },
   save: () => save(), saveAll, closeTab: () => active ? closeTab() : undefined,
   find: () => { if (active && !cur().pane) openSearchPanel(editor.view); else cur()?.pane.querySelector('[data-find]')?.focus(); }, search: () => { view('search'); $('q').focus(); $('q').select(); }, files: () => view('files'), git: () => { view('git'); refreshGit(); },
   quickOpen: attempt(async () => { const f = await call('walk'); pick('Go to a file', f.map(p => ({ label: p, short: base(p), note: dirOf(p), run: () => open(p) }))); }),
@@ -474,11 +530,12 @@ const commands = {
   run: attempt(run), debug: attempt(debug), breakpoint: () => { if (active && !cur().diff) toggleBreakpoint(editor.view); },
   terminal: () => { if (!terms.size) return newTerm(); const h = !$('panel').hidden; $('panel').hidden = $('split').hidden = h; if (h) editor.view.focus(); else showTerm(term); }, newTerminal: () => newTerm(),
   bigger: () => size(1), smaller: () => size(-1), themeRetro: () => setTheme('retro'), themeSystem: () => setTheme('system'), themeLight: () => setTheme('light'), themeDark: () => setTheme('dark'),
+  beside: toggleBeside,
   undo: () => { undo(editor.view); }, redo: () => { redo(editor.view); }, cut: () => send('edit', 'cut'), copy: () => send('edit', 'copy'), paste: () => send('edit', 'paste'),
   branches, async saveBeforeClose() { if (await closeAllKeeping()) send('quitNow'); else send('stay'); },
 };
 const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '⇧⌘N'], ['Open Folder', 'openFolder', '⌘O'], ['Close Folder', 'closeFolder'], ['Save', 'save', '⌘S'], ['Save All', 'saveAll', '⌥⌘S'], ['Run File', 'run', '⌘R'], ['Debug File', 'debug', 'F5'], ['Toggle Breakpoint', 'breakpoint', 'F9'],
-  ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
+  ['Go to File', 'quickOpen', '⌘P'], ['Go to Line', 'goLine', '⌃G'], ['Find in File', 'find', '⌘F'], ['Find in All Files', 'search', '⇧⌘F'], ['Show Git', 'git', '⌃⇧G'], ['Switch Git Branch', 'branches'], ['Show or Hide Terminal', 'terminal', '⌃`'], ['New Terminal', 'newTerminal', '⌃⇧`'], ['Two Files Side by Side', 'beside', '⌘\\'], ['Theme: Retro', 'themeRetro'], ['Theme: Match My Mac', 'themeSystem'], ['Theme: Light', 'themeLight'], ['Theme: Dark', 'themeDark'], ['Bigger Text', 'bigger', '⌘='], ['Smaller Text', 'smaller', '⌘-']];
 function go(id) { if (!Object.hasOwn(commands, id)) return; if (needsFolder.has(id) && !folder) return say('Open a folder first.', true); if ($('ask').open && id !== 'saveBeforeClose') return; if ($('palette').open) $('palette').close(); return commands[id](); }
 // Everything a feature may use. `on` in a feature can listen for: show(key), saved(path), closed(key), renamed(newPathFor), folder(root), run(terminal, path), theme(),
 // git(element, status) after the Git view is drawn, clash(key) when a file starts or stops having Git's marks, tests('start') and tests('end', { passed, failed }),
@@ -487,7 +544,7 @@ const ctx = {
   $, el, call, send, say, attempt, pref, base, dirOf, ext, ask, css, retro, dark, editor, docs, terms, emit, on: window.tinker.on,
   get active() { return active; }, get folder() { return folder; }, get tabs() { return tabs; }, get debugging() { return debugging; },
   cur, stateOf, textOf, isDirty, open, openPane, show, drop, saveAll, inTerminal, newTerm, showTerm, drawTabs, beginDebug, endDebug, stopAt, clearStop, closeAllKeeping,
-  save, showDiff, openFolder, view, doGit, named, refreshGit, refreshOpen, get status() { return status; }, go: id => go(id),
+  save, load, move, showDiff, openFolder, view, doGit, named, refreshGit, refreshOpen, get status() { return status; }, go: id => go(id),
 };
 for (const f of features) { const p = f(ctx); parts.push(p); Object.assign(commands, p.commands); Object.assign(debuggers, p.debuggers); NAMES.push(...(p.names || [])); for (const n of p.needsFolder || []) needsFolder.add(n); }
 window.tinker.on('command', id => { go(id); });

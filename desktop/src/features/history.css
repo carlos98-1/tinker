@@ -1,0 +1,11 @@
+.history{display:flex;height:100%;min-height:0}
+.h-side{flex:none;width:170px;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--panel)}
+.h-side h2{margin:0;padding:10px 12px 4px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h-list{flex:1;min-height:0;overflow:auto;padding:0 6px 8px}.h-list h3{margin:10px 6px 2px;font-size:12px;color:var(--dim);font-weight:600}
+.h-list button{display:block;width:100%;border:0;background:none;text-align:left;padding:3px 10px;border-radius:5px;font-variant-numeric:tabular-nums}
+.h-list button:hover{background:color-mix(in srgb,var(--sel) 50%,transparent)}.h-list button[aria-selected=true]{background:var(--sel)}
+.h-main{flex:1;min-width:0;display:flex;flex-direction:column}.h-head{display:flex;gap:12px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line)}
+.h-what{margin:0;flex:1;font-size:13px;color:var(--dim)}.h-head .primary{flex:none}
+.h-code{flex:1;min-height:0;overflow:hidden}.h-code .cm-editor{height:100%}
+[data-theme=retro] .history{background:#fff;border:2px solid;border-color:#7f7c6e #fff #fff #7f7c6e;margin-right:4px;box-sizing:border-box}
+[data-theme=retro] .h-list button[aria-selected=true]{background:#316ac5;color:#fff}

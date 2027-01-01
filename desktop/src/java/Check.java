@@ -64,6 +64,7 @@ public class Check {
             case "complete": return complete();
             case "hover": return hover();
             case "define": return define();
+            case "rename": return rename();
             case "doc": return Docs.shorten(Docs.find((String) query.get("module"), (String) query.get("owner"), (String) query.get("key")));
             default: throw new IllegalArgumentException(op);
         }
@@ -362,6 +363,7 @@ public class Check {
             @Override public Void visitVariable(VariableTree t, Void x) { hit(t, t.getName()); return super.visitVariable(t, x); }
             @Override public Void visitMethod(MethodTree t, Void x) { hit(t, t.getName().contentEquals("<init>") ? name : t.getName()); return super.visitMethod(t, x); }
             @Override public Void visitClass(ClassTree t, Void x) { hit(t, t.getSimpleName()); return super.visitClass(t, x); }
+            @Override public Void visitTypeParameter(TypeParameterTree t, Void x) { hit(t, t.getName()); return super.visitTypeParameter(t, x); }
         }.scan(unit, null);
         return best[0];
     }
@@ -408,6 +410,98 @@ public class Check {
         String before = src.substring(0, at); int nl = before.lastIndexOf('\n');
         r.put("path", files.path(u.getSourceFile()).toString()); r.put("line", before.chars().filter(c -> c == '\n').count()); r.put("ch", at - nl - 1); r.put("length", name.length()); return r;
     }
+    /* ---------- every place a name is used ---------- */
+    Object problem(String what, String about) { Map<String, Object> r = new LinkedHashMap<>(); r.put("problem", what); r.put("about", about); return r; }
+    Object rename() throws IOException {
+        int[] w = span(); if (w[0] == w[1]) return null; String name = text.substring(w[0], w[1]);
+        List<Source> all = new ArrayList<>(List.of(open.get(file))); for (String u : strings("units")) { Source s = open.get(Paths.get(u)); if (s != null && !all.contains(s)) all.add(s); }
+        start(all); analyse();
+        for (Diagnostic<? extends JavaFileObject> d : found) if (d.getSource() instanceof Source && syntax(d)) return problem("broken", ((Source) d.getSource()).path.toString());
+        TreePath p = under(w[0], w[1]); Element e = p == null ? null : whole(trees.getElement(p));
+        if (e == null || e.asType().getKind() == TypeKind.ERROR) return null;
+        if (e instanceof PackageElement) return problem("package", name);
+        Set<Element> family = new HashSet<>(List.of(e)); record(e, name, family);
+        if (e instanceof ExecutableElement && name.equals("main") && e.getModifiers().contains(Modifier.STATIC)) return problem("main", "");
+        overrides(name, family);
+        for (Element x : family) { TreePath d = trees.getPath(x); if (d == null && !isRecordPart(x) || d != null && !open.containsKey(files.path(d.getCompilationUnit().getSourceFile()))) return problem("outside", ownerNameOr(x)); }
+        Map<String, Object> places = new LinkedHashMap<>();
+        for (CompilationUnitTree u : parsed) { Set<Integer> at = new Places(u, name, family).at; if (!at.isEmpty()) places.put(files.path(u.getSourceFile()).toString(), new ArrayList<>(at)); }
+        Map<String, Object> r = new LinkedHashMap<>(); r.put("places", places);
+        if (e instanceof TypeElement && e.getEnclosingElement() instanceof PackageElement) r.put("home", files.path(trees.getPath(e).getCompilationUnit().getSourceFile()).toString());
+        return r;
+    }
+    static Element whole(Element e) { return e != null && e.getKind() == ElementKind.CONSTRUCTOR ? e.getEnclosingElement() : e; }
+    static boolean isRecord(Element e) { return e != null && e.getKind().name().equals("RECORD"); }
+    static boolean isRecordPart(Element e) { return isRecord(e.getEnclosingElement()) || e.getKind() == ElementKind.PARAMETER && isRecord(e.getEnclosingElement().getEnclosingElement()); }
+    // One name in a record's heading is its field, its method and the constructor's parameter all at once.
+    static void record(Element e, String name, Set<Element> family) {
+        Element r = e.getEnclosingElement(); if (e.getKind() == ElementKind.PARAMETER && r.getKind() == ElementKind.CONSTRUCTOR) r = r.getEnclosingElement();
+        if (!isRecord(r)) return;
+        long parts = r.getEnclosedElements().stream().filter(x -> x.getKind().name().equals("RECORD_COMPONENT")).count();
+        List<Element> out = new ArrayList<>(); boolean component = false;
+        for (Element x : r.getEnclosedElements()) {
+            if (x.getKind().name().equals("RECORD_COMPONENT") && x.getSimpleName().contentEquals(name)) { component = true; out.add(x); }
+            if (x.getKind() == ElementKind.FIELD && !x.getModifiers().contains(Modifier.STATIC) && x.getSimpleName().contentEquals(name)) out.add(x);
+            if (x.getKind() == ElementKind.METHOD && x.getSimpleName().contentEquals(name) && ((ExecutableElement) x).getParameters().isEmpty()) out.add(x);
+            if (x.getKind() == ElementKind.CONSTRUCTOR && ((ExecutableElement) x).getParameters().size() == parts) for (Element q : ((ExecutableElement) x).getParameters()) if (q.getSimpleName().contentEquals(name)) out.add(q);
+        }
+        if (component && out.contains(e)) family.addAll(out);
+    }
+    // A method shares its name with the ones it overrides and the ones that override it.
+    void overrides(String name, Set<Element> family) {
+        if (family.stream().noneMatch(x -> x.getKind() == ElementKind.METHOD)) return;
+        List<ExecutableElement[]> pairs = new ArrayList<>();
+        for (CompilationUnitTree u : parsed) new TreePathScanner<Void, Void>() {
+            @Override public Void visitClass(ClassTree t, Void x) {
+                Element c = trees.getElement(getCurrentPath());
+                if (c instanceof TypeElement) {
+                    Set<Element> up = new LinkedHashSet<>(); above(c.asType(), up); List<ExecutableElement> ms = new ArrayList<>();
+                    for (Element s : up) for (Element m : s.getEnclosedElements()) if (m.getKind() == ElementKind.METHOD && m.getSimpleName().contentEquals(name)) ms.add((ExecutableElement) m);
+                    for (ExecutableElement a : ms) for (ExecutableElement b : ms) if (a != b && task.getElements().overrides(a, b, (TypeElement) c)) pairs.add(new ExecutableElement[] { a, b });
+                }
+                return super.visitClass(t, x);
+            }
+        }.scan(u, null);
+        for (boolean more = true; more; ) { more = false; for (ExecutableElement[] q : pairs) if (family.contains(q[0]) != family.contains(q[1])) { family.add(q[0]); family.add(q[1]); more = true; } }
+    }
+    void above(TypeMirror t, Set<Element> out) { if (!(t instanceof DeclaredType) || !out.add(((DeclaredType) t).asElement())) return; for (TypeMirror s : task.getTypes().directSupertypes(t)) above(s, out); if (out.size() == 1 || ((DeclaredType) t).asElement().getKind().isInterface()) above(task.getElements().getTypeElement("java.lang.Object").asType(), out); }
+    class Places extends TreePathScanner<Void, Void> {
+        final CompilationUnitTree u; final String name, src; final Set<Element> family; final Set<Integer> at = new TreeSet<>(); final SourcePositions where = trees.getSourcePositions(); final Pattern whole;
+        Places(CompilationUnitTree u, String name, Set<Element> family) throws IOException { this.u = u; this.name = name; this.family = family; src = u.getSourceFile().getCharContent(true).toString(); whole = Pattern.compile("(?<![\\w$])" + Pattern.quote(name) + "(?![\\w$])"); scan(u, null); }
+        long from(Tree t) { return where.getStartPosition(u, t); }
+        long to(Tree t) { return t == null ? -1 : where.getEndPosition(u, t); }
+        boolean ours() { return family.contains(whole(trees.getElement(getCurrentPath()))); }
+        void add(long i) { if (i >= 0 && src.startsWith(name, (int) i) && (i == 0 || !word(src.charAt((int) i - 1))) && (i + name.length() >= src.length() || !word(src.charAt((int) i + name.length())))) at.add((int) i); }
+        // The name being declared: after the type and everything else in front, and before the value or the body.
+        void declared(Tree t, long after, long before, boolean last) {
+            long a = from(t), b = to(t); if (a < 0 || b < 0) return;
+            int hit = find((int) Math.max(a, after), (int) Math.min(b, before < 0 ? b : before), last); if (hit < 0) hit = find((int) a, (int) b, false);
+            if (hit >= 0) at.add(hit);
+        }
+        int find(int a, int b, boolean last) { if (a >= b) return -1; Matcher m = whole.matcher(src).region(a, b).useTransparentBounds(true); int hit = -1; while (m.find()) { hit = m.start(); if (!last) break; } return hit; }
+        @Override public Void visitIdentifier(IdentifierTree t, Void x) { if (t.getName().contentEquals(name) && ours()) add(from(t)); return super.visitIdentifier(t, x); }
+        @Override public Void visitMemberSelect(MemberSelectTree t, Void x) { if (t.getIdentifier().contentEquals(name) && ours()) add(to(t) - name.length()); return super.visitMemberSelect(t, x); }
+        @Override public Void visitMemberReference(MemberReferenceTree t, Void x) { if (t.getName().contentEquals(name) && ours()) add(to(t) - name.length()); return super.visitMemberReference(t, x); }
+        @Override public Void visitVariable(VariableTree t, Void x) {
+            if (t.getName().contentEquals(name) && ours()) { Element e = trees.getElement(getCurrentPath()); boolean constant = e.getKind() == ElementKind.ENUM_CONSTANT; long v = t.getInitializer() == null || constant ? -1 : from(t.getInitializer()); declared(t, Math.max(to(t.getModifiers()), constant ? -1 : to(t.getType())), v, !constant); }
+            return super.visitVariable(t, x);
+        }
+        @Override public Void visitMethod(MethodTree t, Void x) {
+            boolean made = t.getName().contentEquals("<init>");
+            if ((made || t.getName().contentEquals(name)) && ours()) { long a = Math.max(to(t.getModifiers()), to(t.getReturnType())); for (Tree p : t.getTypeParameters()) a = Math.max(a, to(p)); declared(t, a, t.getBody() == null ? -1 : from(t.getBody()), false); }
+            return super.visitMethod(t, x);
+        }
+        @Override public Void visitClass(ClassTree t, Void x) { if (t.getSimpleName().contentEquals(name) && ours()) declared(t, to(t.getModifiers()), -1, false); return super.visitClass(t, x); }
+        @Override public Void visitTypeParameter(TypeParameterTree t, Void x) { if (t.getName().contentEquals(name) && ours()) declared(t, -1, -1, false); return super.visitTypeParameter(t, x); }
+        @Override public Void visitImport(ImportTree t, Void x) {
+            if (t.isStatic() && t.getQualifiedIdentifier() instanceof MemberSelectTree) {
+                MemberSelectTree q = (MemberSelectTree) t.getQualifiedIdentifier();
+                if (q.getIdentifier().contentEquals(name)) { Element owner = trees.getElement(new TreePath(new TreePath(getCurrentPath(), q), q.getExpression())); if (owner instanceof TypeElement && task.getElements().getAllMembers((TypeElement) owner).stream().anyMatch(family::contains)) add(to(q) - name.length()); }
+            }
+            return super.visitImport(t, x);
+        }
+    }
+
     // A constructor nobody wrote sits at the class itself.
     boolean implied(Element made) { return trees.getSourcePositions().getStartPosition(trees.getPath(made).getCompilationUnit(), trees.getPath(made).getLeaf()) == trees.getSourcePositions().getStartPosition(trees.getPath(made).getCompilationUnit(), trees.getTree(made.getEnclosingElement())); }
     static String ownerNameOr(Element e) { try { return ownerName(e); } catch (RuntimeException x) { return ""; } }

@@ -133,9 +133,12 @@ function python(m, docs, report, lost) {
     const settings = () => ({
       // Pyright starts the Python it is given from inside the project, where a file called json.py would get in the way. The script moves out first.
       pythonPath: exe ? path.join(m.dir, 'python/apart') : path.join(m.dir, 'python/none'),
-      analysis: { typeCheckingMode: 'basic', diagnosticMode: 'openFilesOnly', autoSearchPaths: true, useLibraryCodeForTypes: true, autoImportCompletions: false, logLevel: 'Error', diagnosticSeverityOverrides: severities, extraPaths: [...venv(root), path.join(m.dir, 'pyright/stubs')],
-        exclude: ['**'] },   // only what is open and what it imports, never a walk through the whole folder
+      analysis: { typeCheckingMode: 'basic', diagnosticMode: 'openFilesOnly', autoSearchPaths: true, useLibraryCodeForTypes: true, autoImportCompletions: false, logLevel: wide ? 'Information' : 'Error', diagnosticSeverityOverrides: severities, extraPaths: [...venv(root), path.join(m.dir, 'pyright/stubs')],
+        ...(wide ? { include: wide, exclude: [] } : { exclude: ['**'] }) },   // only what is open and what it imports, never a walk through the whole folder
     });
+    // Files pyright should search while something is renamed. It says "Found 3 source files" once it has them.
+    let wide = null, listed = null;
+    const widen = files => { wide = files; post({ method: 'workspace/didChangeConfiguration', params: { settings: null } }); return files && new Promise((ok, no) => { const t = setTimeout(() => no(new Error('too slow')), 15000); listed = () => { clearTimeout(t); ok(); }; }); };
     // Python's own functions have no explanation in pyright, so theirs come from the person's Python.
     let owner = null, words = null;
     async function builtIn(places) {
@@ -154,6 +157,7 @@ function python(m, docs, report, lost) {
       c.on('error', end); c.on('exit', end);
       c.on('message', msg => {
         if (msg.method && msg.id !== undefined) return post({ id: msg.id, result: msg.method === 'workspace/configuration' ? msg.params.items.map(i => i.section === 'python' ? settings() : i.section === 'pyright' ? { disableTaggedHints: true } : null) : null });
+        if (msg.method === 'window/logMessage') { if (wide && /^Found \d+ source file/.test(msg.params.message)) { listed?.(); listed = null; } return; }
         if (msg.method === 'textDocument/publishDiagnostics') return problems(msg.params);
         const w = waiting.get(msg.id); if (w) { waiting.delete(msg.id); msg.error ? w.no(new Error(msg.error.message)) : w.ok(msg.result); }
       });
@@ -221,6 +225,21 @@ function python(m, docs, report, lost) {
         const r = [await ask('textDocument/definition', at)].flat().filter(Boolean)[0]; if (!r) return { value: null };
         const file = path.relative(root, fileURLToPath(r.uri));
         return { value: file.startsWith('..') || path.isAbsolute(file) || /(^|\/)(site-packages|\.venv|venv)\//.test(file) ? { outside: 'python' } : { path: file, line: r.range.start.line, ch: r.range.start.character } };
+      },
+      // Pyright only searches the files it was given, so for a moment it gets every one that mentions the name.
+      async rename(rel, d, pos, to, others) {
+        await ready; const at = { textDocument: { uri: url(rel) }, position: place(d.lines, pos) }, lent = [...others].filter(([k]) => !sent.has(k));
+        if (wide) throw new Error('busy');
+        const searched = widen([...new Set([...[...docs].filter(([, x]) => x.lang === 'py').map(([k]) => k), ...others.keys()])]);
+        for (const [k, text] of lent) post({ method: 'textDocument/didOpen', params: { textDocument: { uri: url(k), languageId: 'python', version: 1, text } } });
+        try {
+          await searched; const r = await ask('textDocument/rename', { ...at, newName: to }); if (!r) return { problem: 'outside', about: '' };
+          const all = new Map(); for (const [uri, edits] of [...Object.entries(r.changes || {}), ...(r.documentChanges || []).filter(c => c.edits).map(c => [c.textDocument.uri, c.edits])]) {
+            const k = path.relative(root, fileURLToPath(uri)), text = docs.get(k)?.text ?? others.get(k); if (text === undefined) return { problem: 'outside', about: path.basename(k) };
+            const doc = { text, lines: linesOf(text) }; all.set(k, [...all.get(k) || [], ...edits.map(e => ({ from: offset(doc, e.range.start), to: offset(doc, e.range.end), insert: e.newText }))]);
+          }
+          return { files: all };
+        } finally { for (const [k] of lent) post({ method: 'textDocument/didClose', params: { textDocument: { uri: url(k) } } }); widen(null); }
       },
       async explain(item) {
         await ready; const about = fromMarkdown((await ask('completionItem/resolve', item))?.documentation?.value || ''); if (about.doc) return about;
@@ -301,6 +320,17 @@ function java(m, docs, report, lost, missing) {
           return { value: r };
         } finally { asked--; }
       },
+      async rename(rel, d, pos, to, others, old) {
+        await ready; asked++;
+        try {
+          const b = base(rel), full = k => path.join(root, k); for (const [k, text] of others) b.open[full(k)] = text;
+          for (const k of others.keys()) { const top = topOf(root, k, packageOf(others.get(k))); if (top !== b.root && !(b.more ||= []).includes(top)) b.more.push(top); }
+          const r = await ask({ op: 'rename', file: full(rel), pos, units: [...docs].filter(([, x]) => x.lang === 'java').map(([k]) => full(k)).concat([...others.keys()].map(full)), ...b }); if (!r) return { problem: 'unknown' };
+          if (r.problem) return { problem: r.problem, about: r.problem === 'broken' ? path.relative(root, r.about) : r.about };
+          const home = r.home && path.relative(root, r.home);
+          return { files: new Map(Object.entries(r.places).map(([k, l]) => [path.relative(root, k), l.map(from => ({ from, to: from + old.length, insert: to }))])), ...(home && path.basename(home) === old + '.java' ? { file: [home, path.join(path.dirname(home), to + '.java')] } : {}) };
+        } finally { asked--; }
+      },
       async explain(i) { await ready; const code = [i.detail, ...(i.more || [])].filter(Boolean).slice(0, 6).map(d => d.startsWith('(') ? i.label + d : `${i.label} : ${d}`).join('\n'); return { code: i.type === 'class' || i.type === 'interface' || i.type === 'namespace' ? i.detail && i.detail !== 'package' ? i.detail + '.' + i.label : '' : code, doc: i.doc || (i.owner ? await ask({ op: 'doc', root: '/', open: {}, owner: i.owner, module: i.module, key: i.key }) : '') }; },
       stop() { done = true; for (const w of waiting.values()) { clearTimeout(w.timer); w.no(new Error('stopped')); } waiting.clear(); kill(); },
     };
@@ -329,7 +359,7 @@ export default m => {
   }
   const stopAll = () => { docs.clear(); active = null; lastItems = { list: [], who: null }; for (const h of Object.values(helpers)) h.fresh(); };
   return {
-    menu: { Go: [['Go to Definition', 'F12', 'definition'], ['Next Problem', 'F8', 'nextProblem']] },
+    menu: { Edit: [['Rename Everywhere…', 'F2', 'renameSymbol']], Go: [['Go to Definition', 'F12', 'definition'], ['Next Problem', 'F8', 'nextProblem']] },
     messages: {
       checkText(rel, version, text, on) { try { good(rel); } catch { return; } if (text.length > 1e6) return; active = on; const d = put(rel, version, text); wake(d.lang)?.sync(rel, d); rest(); },
       checkClose(rel) { const d = docs.get(rel); if (!d) return; docs.delete(rel); helpers[d.lang].running?.close(rel); rest(); },
@@ -343,6 +373,23 @@ export default m => {
         const r = await h.ask(op, rel, d, Math.min(Math.max(pos, 0), text.length)).catch(() => null);
         if (r && op === 'complete') lastItems = { list: r.data, who: h };
         return r?.value ?? null;
+      },
+      // Works out a new name for something, everywhere it is used. Nothing is changed here: the page does that, in its own open files.
+      async checkRename(rel, version, text, pos, to) {
+        good(rel); if (!Number.isInteger(pos) || typeof to !== 'string' || to.length > 200) throw new Error('Not allowed.');
+        const d = put(rel, version, text), h = helpers[d.lang].get(); if (!h) return { problem: 'helper' }; h.sync(rel, d);
+        const W = '[\\p{L}\\p{N}_$]', word = w => new RegExp(`(?<!${W})${w.replaceAll('$', '\\$')}(?!${W})`, 'gu');
+        let a = pos, b = pos; while (a > 0 && /[\p{L}\p{N}_$]/u.test(text[a - 1])) a--; while (b < text.length && /[\p{L}\p{N}_$]/u.test(text[b])) b++;
+        const old = text.slice(a, b), others = new Map(); if (!old) return { problem: 'unknown' };
+        for (const k of await m.walk()) {
+          if (langOf(k) !== d.lang || docs.has(k)) continue; let t; try { t = (await fs.promises.readFile(path.join(m.root, k), 'utf8')).replace(/\r\n?/g, '\n'); } catch { continue; }
+          if (t.length < 1e6 && word(old).test(t)) { others.set(k, t); if (others.size > 400) return { problem: 'many' }; }
+        }
+        let r; try { r = await h.rename(rel, d, a, to, others, old); } catch { return { problem: 'helper' }; }
+        if (r.problem) return r;
+        const code = t => t.replace(d.lang === 'py' ? /#.*|'''[^]*?'''|"""[^]*?"""|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g : /\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"/g, ' '), textOf = k => docs.get(k)?.text ?? others.get(k);
+        let left = 0; for (const k of new Set([...others.keys(), ...[...docs].filter(([, x]) => x.lang === d.lang).map(([k]) => k)])) left += Math.max(0, (textOf(k).match(word(old)) || []).length - (r.files.get(k)?.length || 0));
+        return { old, left, file: r.file, files: [...r.files].map(([k, edits]) => ({ path: k, edits })), clash: [...r.files.keys()].filter(k => word(to).test(code(textOf(k)))) };
       },
       async checkExplain(n, label) { const i = lastItems.list[n]; return i && i.label === label ? lastItems.who.explain(i).catch(() => null) : null; },
     },

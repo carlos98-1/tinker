@@ -10,6 +10,7 @@ const pkg = JSON.parse(await readFile('package.json'));
 await writeFile('app/package.json', JSON.stringify({ name: 'tinker', productName: pkg.productName, version: pkg.version, main: 'main.js' }, null, 2) + '\n');
 const common = { absWorkingDir: import.meta.dirname, bundle: true, minify: true, logLevel: 'warning' };
 await build({ ...common, minify: false, entryPoints: ['src/main.js', 'src/preload.js', 'src/main/table-worker.js'], platform: 'node', format: 'cjs', external: ['electron', 'node-pty'], outdir: 'app' });
+await build({ ...common, entryPoints: ['src/main/pretty.js'], platform: 'node', format: 'cjs', outdir: 'app/main' });
 await build({ ...common, entryPoints: ['src/renderer.js'], format: 'iife', target: 'chrome130', outdir: 'app' });
 await cp('src/index.html', 'app/index.html');
 await writeFile('app/style.css', [await readFile('../static/style.css'), await readFile('../node_modules/@xterm/xterm/css/xterm.css'), await readFile('src/desktop.css'), await readFile('src/retro.css'), ...await Promise.all((await readdir('src/features')).filter(f => f.endsWith('.css')).sort().map(f => readFile('src/features/' + f)))].join('\n'));
@@ -18,6 +19,10 @@ for (const d of ['java', 'python']) await cp('src/' + d, 'app/' + d, { recursive
 // JUnit, unchanged from Maven Central, for the student's Java tests. It includes JUnit 4 and hamcrest. Its licences are put where they can be read.
 const junit = await readFile('vendor/junit-platform-console-standalone-1.14.5.jar'); await writeFile('app/java/junit.jar', junit);
 await mkdir('app/java/junit-licences'); for (const [name, data] of Object.entries(unzipSync(junit, { filter: f => /^(META-INF\/)?LICENSE[^/]*$/.test(f.name) }))) await writeFile('app/java/junit-licences/' + (name.startsWith('META-INF/') ? '' : 'inner-') + name.split('/').pop(), data);
+// What tidies code: google-java-format (unchanged, from Maven Central) and ruff's formatter. pretty.js, above, holds Prettier.
+await mkdir('app/tidy/licences', { recursive: true }); const gjf = await readFile('vendor/google-java-format-1.28.0-all-deps.jar'); await writeFile('app/tidy/java.jar', gjf);
+for (const [name, data] of Object.entries(unzipSync(gjf, { filter: f => /^(META-INF\/)?LICENSE[^/]*$/.test(f.name) }))) await writeFile('app/tidy/licences/java-' + name.split('/').pop(), data);
+await cp('../node_modules/@wasm-fmt/ruff_fmt/ruff_fmt_bg.wasm', 'app/tidy/python.wasm'); await cp('../node_modules/@wasm-fmt/ruff_fmt/LICENSE-MIT', 'app/tidy/licences/python-LICENSE'); await cp('../node_modules/prettier/LICENSE', 'app/tidy/licences/prettier-LICENSE');
 // Pyright checks Python as it is typed. Only the program and what it knows about Python's own library are kept.
 const pyright = '../node_modules/pyright', keep = ['LICENSE.txt', 'package.json', 'dist/pyright-internal.js', 'dist/pyright-langserver.js', 'dist/vendor.js', 'dist/typeshed-fallback/LICENSE', 'dist/typeshed-fallback/stdlib'];
 for (const f of keep) await cp(`${pyright}/${f}`, `app/pyright/${f}`, { recursive: true });

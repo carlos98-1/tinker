@@ -73,6 +73,8 @@ async function readText(rel) {
 const git = (...args) => new Promise((ok, no) => execFile('git', args, { cwd: root, maxBuffer: 2e7, env: { ...process.env, PATH: `${process.env.PATH}:/opt/homebrew/bin:/usr/local/bin`, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } },
   (e, out, err) => e ? no(new Error((err || out || e.message).trim())) : ok(out)));
 
+// Features that remember a file's earlier versions get a look before and after it changes.
+const keep = async rel => { for (const f of parts) await Promise.resolve(f.keep?.(rel)).catch(() => {}); };
 const tempDir = () => path.join(app.getPath('temp'), 'tinker-build');
 const api = {
   /* folders */
@@ -108,7 +110,7 @@ const api = {
     const p = inside(rel);
     if (mtime) { const st = await fsp.stat(p).catch(() => null); if (st && Math.abs(st.mtimeMs - mtime) > 1) return { conflict: true }; }
     await fsp.mkdir(path.dirname(p), { recursive: true });
-    await fsp.writeFile(p, text);
+    await keep(rel); await fsp.writeFile(p, text); await keep(rel);
     return { mtime: (await fsp.stat(p)).mtimeMs };
   },
   async create(rel, dir) {
@@ -120,7 +122,7 @@ const api = {
     const from = inside(a), to = inside(b);
     if (fs.existsSync(to) && from.toLowerCase() !== to.toLowerCase()) throw new Error('There is already something with that name.');
     await fsp.mkdir(path.dirname(to), { recursive: true });
-    await fsp.rename(from, to);
+    await fsp.rename(from, to); for (const f of parts) f.renamed?.(a, b);
   },
   trash: rel => shell.trashItem(inside(rel)),
   reveal: rel => shell.showItemInFolder(full(rel)),
@@ -184,7 +186,7 @@ const api = {
     const born = await git('rev-parse', '--verify', '-q', 'HEAD').then(() => true, () => false);
     return born ? git('restore', '--staged', '--', ...lit) : git('rm', '--cached', '-q', '--', ...lit);
   },
-  async gitDiscard(rel, isNew) { return isNew ? shell.trashItem(inside(rel)) : git('restore', '--', ':(literal)' + rel); },
+  async gitDiscard(rel, isNew) { await keep(rel); return isNew ? shell.trashItem(inside(rel)) : git('restore', '--', ':(literal)' + rel); },
   async gitCommit(message) {
     try { await git('config', 'user.email'); } catch { throw new Error('NEEDS_NAME'); }
     return git('commit', '-m', message);
@@ -230,7 +232,7 @@ const messages = {
 };
 // What the main half of a feature is given.
 const m = {
-  get win() { return win; }, get root() { return root; }, get state() { return state; }, saveState, full, inside, readText, walk, tempDir, tools, app, shell, dialog,
+  get win() { return win; }, get root() { return root; }, get state() { return state; }, saveState, full, inside, readText, walk, keep, tempDir, tools, app, shell, dialog,
   dir: __dirname,                                  // the built app, which holds java/ and python/
   send: (event, ...args) => win?.webContents.send(event, ...args),
   quitForUpdate: () => { unsaved = false; quitting = true; win?.close(); },
@@ -278,7 +280,7 @@ function menu() {
     { label: 'Go', submenu: [c('Go to File…', 'CmdOrCtrl+P', 'quickOpen'), c('Go to Line…', 'Ctrl+G', 'goLine'), c('Command Palette…', 'CmdOrCtrl+Shift+P', 'palette'), ...more('Go')] },
     { label: 'Run', submenu: [c('Run File', 'CmdOrCtrl+R', 'run'), c('Debug File', 'F5', 'debug'), c('Toggle Breakpoint', 'F9', 'breakpoint'), ...more('Run')] },
     { label: 'Terminal', submenu: [c('Show or Hide Terminal', 'Ctrl+`', 'terminal'), c('New Terminal', 'Ctrl+Shift+`', 'newTerminal')] },
-    { label: 'View', submenu: [c('Files', 'CmdOrCtrl+Shift+E', 'files'), c('Git', 'Ctrl+Shift+G', 'git'), line, c('Bigger Text', 'CmdOrCtrl+=', 'bigger'), c('Smaller Text', 'CmdOrCtrl+-', 'smaller'), { label: 'Theme', submenu: [c('Retro', undefined, 'themeRetro'), c('Match My Mac', undefined, 'themeSystem'), c('Light', undefined, 'themeLight'), c('Dark', undefined, 'themeDark')] }, ...more('View'), line, { role: 'togglefullscreen' }] },
+    { label: 'View', submenu: [c('Files', 'CmdOrCtrl+Shift+E', 'files'), c('Git', 'Ctrl+Shift+G', 'git'), c('Two Files Side by Side', 'CmdOrCtrl+\\', 'beside'), line, c('Bigger Text', 'CmdOrCtrl+=', 'bigger'), c('Smaller Text', 'CmdOrCtrl+-', 'smaller'), { label: 'Theme', submenu: [c('Retro', undefined, 'themeRetro'), c('Match My Mac', undefined, 'themeSystem'), c('Light', undefined, 'themeLight'), c('Dark', undefined, 'themeDark')] }, ...more('View'), line, { role: 'togglefullscreen' }] },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] },
   ]));
 }
