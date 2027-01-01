@@ -1,10 +1,9 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "news": [
-    "Rename a variable, method or class everywhere at once: put the cursor on it and press F2",
-    "Tidy Up Code fixes your spacing and indentation: Shift+Option+F",
-    "Earlier Versions: see what a file looked like before, and bring it back",
-    "Two files side by side: Cmd+\\, or hold Option and click a file"
+    "Watch It Run: step through your program forwards and backwards, with lists and objects drawn as it goes. Press F6",
+    "Jupyter notebooks (.ipynb) open, run and save in Tinker, without installing Jupyter",
+    "Charts and tables show up under the notebook cell that made them"
   ],
-  "installer": "07ef38d1648c12b3d89d5571ecdaf63a44f38132e75b74a58cd2ffe578700b8b"
+  "installer": "67275a0c6afc9d766ea33cc45b2e22337e3914555061ec0662592ae75329a237"
 }

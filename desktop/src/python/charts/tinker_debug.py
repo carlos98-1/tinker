@@ -18,7 +18,7 @@ _known = {}
 def _theirs(file):
     if file not in _known:
         real = os.path.realpath(file)
-        _known[file] = not file.startswith('<') and not real.startswith(_LIBS) and 'site-packages' not in real.split(os.sep)
+        _known[file] = not file.startswith('<') and not real.startswith(_LIBS) and not {'site-packages', 'dist-packages'} & set(real.split(os.sep))
     return _known[file]
 
 

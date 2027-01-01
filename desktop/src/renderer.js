@@ -46,7 +46,7 @@ const cur = () => docs.get(active);
 const stateOf = k => k === active ? editor.view.state : docs.get(k).state;
 const textOf = k => stateOf(k).doc.toString();
 const parts = [], emit = (event, ...a) => { for (const f of parts) try { f.on?.[event]?.(...a); } catch (e) { console.error(e); } };
-const isDirty = k => { const d = docs.get(k); return !d.diff && d.dirty; };
+const isDirty = k => { const d = docs.get(k); return d.saver ? d.saver.dirty() : !d.diff && d.dirty; };
 
 // Two halves, the second only there while two files are side by side. `editor` always means the one being worked in, which shows the
 // active tab. The other shows `beside`, whose doc.state then stands for what that half shows, so features needn't know about it.
@@ -138,13 +138,15 @@ function showDiff(key, path, before, after, label) {
 }
 // A tab that shows something other than text. `key` must not look like a path: use "data:people.csv", for example.
 // A key that starts with "file:" stands for that file, so its tab comes back when the folder is opened again.
-function openPane(key, path, label, node, onclose) {
-  docs.set(key, { path, label, diff: true, pane: node, onclose });
+// `saver` is for panes that can be edited: { dirty(), save(), run() }.
+function openPane(key, path, label, node, onclose, saver) {
+  docs.set(key, { path, label, diff: true, pane: node, onclose, saver });
   if (!tabs.includes(key)) tabs.push(key);
   show(key);
 }
 async function save(key = active) {
   const d = docs.get(key);
+  if (d?.saver) return d.saver.save();
   if (!d || d.diff) return true;
   const text = textOf(key);
   if (!d.dirty && d.mtime) return true;
@@ -176,14 +178,14 @@ function drawTabs() {
   $('tabs').replaceChildren(...tabs.map(k => {
     const d = docs.get(k), twin = tabs.some(o => o !== k && !docs.get(o).diff && !d.diff && base(docs.get(o).path) === base(d.path));
     return el('div', { className: 'tab' + (k === active ? ' on' : k === beside ? ' beside' : '') + (isDirty(k) ? ' dirty' : '') },
-      el('button', { className: 'name', title: d.path, textContent: d.label || (twin ? d.path : base(d.path)) + (d.diff ? ' (changes)' : ''), onclick: e => e.altKey && k !== beside ? openTabBeside(k) : show(k), aria: { role: 'tab', selected: k === active } }),
+      el('button', { className: 'name', title: d.path, textContent: d.label || (twin ? d.path : base(d.path)) + (d.diff && !d.saver ? ' (changes)' : ''), onclick: e => e.altKey && k !== beside ? openTabBeside(k) : show(k), aria: { role: 'tab', selected: k === active } }),
       el('button', { className: 'x', textContent: '×', onclick: () => closeTab(k), aria: { label: 'Close ' + base(d.path) } }));
   }));
   $('tabs').querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   const e = active ? ext(cur().path) : '';
-  $('run').disabled = !toRun() || !canRun(ext(toRun().path)) || !!toRun().diff; $('run').style.opacity = $('run').disabled ? .45 : 1;
+  $('run').disabled = !cur()?.saver && (!toRun() || !canRun(ext(toRun().path)) || !!toRun().diff); $('run').style.opacity = $('run').disabled ? .45 : 1;
   $('debug').hidden = !(e === 'py' || debuggers[e]) || !!cur()?.diff; $('debug').title = 'Debug this file (F5)';
-  $('lang').textContent = { py: 'Python', java: 'Java', js: 'JavaScript', ts: 'TypeScript', html: 'HTML', css: 'CSS', md: 'Markdown', json: 'JSON', xml: 'XML', sql: 'SQL', c: 'C', cpp: 'C++', sh: 'Shell' }[e] || e.toUpperCase();
+  $('lang').textContent = { py: 'Python', java: 'Java', js: 'JavaScript', ts: 'TypeScript', html: 'HTML', css: 'CSS', md: 'Markdown', json: 'JSON', xml: 'XML', sql: 'SQL', c: 'C', cpp: 'C++', sh: 'Shell', ipynb: 'Notebook' }[e] || e.toUpperCase();
   for (const [id, off] of [['save', !active || !isDirty(active)], ['saveAll', !tabs.some(isDirty)], ['closeTab', !active], ['find', !active], ['undo', !active || !!cur().diff], ['redo', !active || !!cur().diff], ['cut', !active || !!cur().diff], ['paste', !active || !!cur().diff], ['copy', !active]]) { const b = $('tools').querySelector(`[data-tool=${id}]`); if (b) b.disabled = off; }
   $('eol').textContent = active && !cur().diff ? (cur().crlf ? 'Dos\\Windows' : 'Unix') : ''; $('enc').textContent = active && !cur().pane ? 'UTF-8' : '';
   $('title-text').textContent = !folder ? 'Tinker' : retro() ? `${folder}${active ? '/' + cur().path : ''} - Tinker` : base(folder);
@@ -422,6 +424,7 @@ async function inTerminal(name, line) {
 // With a chart or a table showing, Run means the program that ran last.
 let lastRun = null; const toRun = () => cur()?.pane ? docs.get(lastRun) : cur();
 async function run() {
+  if (cur()?.saver) return cur().saver.run();
   const d = toRun(); if (!d || d.diff) return say('Open a file to run first.', true);
   if (parts.some(f => f.runs?.(d.path))) return;
   if (!canRun(ext(d.path))) return say(`Tinker doesn't know how to run .${ext(d.path)} files. You can still use the terminal.`, true);
@@ -519,11 +522,13 @@ for (const b of $('views').children) b.onclick = () => commands[b.dataset.view](
 
 /* ---------- commands ---------- */
 const needsFolder = new Set(['newFile', 'quickOpen', 'search', 'git', 'files', 'run', 'debug', 'terminal', 'newTerminal', 'closeFolder']);
+// Panes such as notebooks have editors of their own.
+const focused = () => { const e = document.activeElement?.closest('.cm-editor'); return e && EditorView.findFromDOM(e) || editor.view; };
 const commands = {
   newFile: () => newFile(), newProject: attempt(async () => openFolder(await call('newFolder'))), openFolder: attempt(async () => openFolder(await call('pickFolder'))),
   async closeFolder() { if (!await closeAllKeeping()) return; for (const t of terms.values()) send('termClose', t.id); alone(); docs.clear(); tabs = []; active = null; folder = null; await call('closeFolder'); show(null); welcome(); },
   save: () => save(), saveAll, closeTab: () => active ? closeTab() : undefined,
-  find: () => { if (active && !cur().pane) openSearchPanel(editor.view); else cur()?.pane.querySelector('[data-find]')?.focus(); }, search: () => { view('search'); $('q').focus(); $('q').select(); }, files: () => view('files'), git: () => { view('git'); refreshGit(); },
+  find: () => { if (active && (!cur().pane || focused() !== editor.view)) openSearchPanel(focused()); else cur()?.pane.querySelector('[data-find]')?.focus(); }, search: () => { view('search'); $('q').focus(); $('q').select(); }, files: () => view('files'), git: () => { view('git'); refreshGit(); },
   quickOpen: attempt(async () => { const f = await call('walk'); pick('Go to a file', f.map(p => ({ label: p, short: base(p), note: dirOf(p), run: () => open(p) }))); }),
   goLine: () => { if (active && !cur().pane) pick('Type a line number', [], t => /^\d+$/.test(t) && { label: `Go to line ${t}`, run: () => editor.goTo(+t) }); },
   palette: () => pick('Type a command', NAMES.map(([label, id, note]) => ({ label, note, run: () => go(id) }))),
@@ -531,7 +536,7 @@ const commands = {
   terminal: () => { if (!terms.size) return newTerm(); const h = !$('panel').hidden; $('panel').hidden = $('split').hidden = h; if (h) editor.view.focus(); else showTerm(term); }, newTerminal: () => newTerm(),
   bigger: () => size(1), smaller: () => size(-1), themeRetro: () => setTheme('retro'), themeSystem: () => setTheme('system'), themeLight: () => setTheme('light'), themeDark: () => setTheme('dark'),
   beside: toggleBeside,
-  undo: () => { undo(editor.view); }, redo: () => { redo(editor.view); }, cut: () => send('edit', 'cut'), copy: () => send('edit', 'copy'), paste: () => send('edit', 'paste'),
+  undo: () => { undo(focused()); }, redo: () => { redo(focused()); }, cut: () => send('edit', 'cut'), copy: () => send('edit', 'copy'), paste: () => send('edit', 'paste'),
   branches, async saveBeforeClose() { if (await closeAllKeeping()) send('quitNow'); else send('stay'); },
 };
 const NAMES = [['New File', 'newFile', '⌘N'], ['New Project', 'newProject', '⇧⌘N'], ['Open Folder', 'openFolder', '⌘O'], ['Close Folder', 'closeFolder'], ['Save', 'save', '⌘S'], ['Save All', 'saveAll', '⌥⌘S'], ['Run File', 'run', '⌘R'], ['Debug File', 'debug', 'F5'], ['Toggle Breakpoint', 'breakpoint', 'F9'],

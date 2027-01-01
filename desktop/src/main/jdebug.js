@@ -40,16 +40,17 @@ export default m => {
   const say = (id, ...words) => { if (now?.id === id && !now.stopping) now.child.stdin.write(words.join('\t') + '\n'); };
   return {
     api: {
-      async jdebugStart({ name, points } = {}) {
+      async jdebugStart({ name, points, watch } = {}) {
         if (!m.root) throw new Error('No folder is open.');
         if (!plain(name) || !/^[^\s/\\-][^\s/\\]*$/.test(name)) throw new Error('Java class names can’t have spaces. Rename the file, then try again.');
+        if (watch !== undefined && !m.watchFile(watch)) throw new Error('Not allowed.');
         if (!Array.isArray(points) || !points.every(p => plain(p?.src) && lines(p.lines))) throw new Error('Not allowed.');
         const home = await m.tools.jdk(); if (!home) throw new Error(NONE);
         const root = m.root, dir = await (building ||= helper(home).finally(() => { building = null; }));
         if (now) { const gone = now.gone; stop(); await gone; }
         if (m.root !== root) throw new Error('The folder was closed.');
         const out = path.join(m.tempDir(), 'debug'), file = out + '.args';
-        const s = { id: ++count, child: spawn(home + '/bin/java', ['-Xshare:auto', '-XX:TieredStopAtLevel=1', '-Xmx256m', '-cp', dir, 'Debugger', out, name], { stdio: ['pipe', 'pipe', 'ignore'] }) };
+        const s = { id: ++count, child: spawn(home + '/bin/java', ['-Xshare:auto', '-XX:TieredStopAtLevel=1', '-Xmx256m', '-cp', dir, 'Debugger', out, name, ...(watch ? [m.watchFile(watch)] : [])], { stdio: ['pipe', 'pipe', 'ignore'] }) };
         now = s; let rest = '', port;
         const listening = new Promise(ok => { port = ok; });
         s.gone = new Promise(ok => {

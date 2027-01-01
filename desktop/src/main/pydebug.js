@@ -12,9 +12,17 @@ export default m => {
     dir = fs.realpathSync(fs.mkdtempSync(path.join(near, `tinker-vars-${process.pid}-`)));
   }
   const file = () => path.join(dir, 'state');
+  // Where Watch It Run leaves a recording. Its name is made up by the page.
+  m.watchFile = name => dir && /^[a-z0-9]{6,20}$/.test(name) ? path.join(dir, 'watch-' + name) : null;
   return {
+    menu: { Run: [['Watch It Run', 'F6', 'watch']] },
     env() { try { prepare(); return { TINKER_VARS: file() }; } catch { return {}; } },
     api: {
+      async watchRead(name) {
+        const f = m.watchFile(name); if (!f) return null;
+        try { if ((await fsp.stat(f)).size > 5e7) return null; } catch { return null; }
+        try { return JSON.parse(await fsp.readFile(f, 'utf8')); } catch { return { steps: [], out: '' }; } finally { await fsp.rm(f, { force: true }); }
+      },
       // Taken away once read, so an old stop is never mistaken for a new one.
       async pyVars() {
         if (!dir) return null;

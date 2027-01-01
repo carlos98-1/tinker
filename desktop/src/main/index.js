@@ -13,4 +13,5 @@ import update from './update.js';
 import tests from './tests.js';
 import history from './history.js';
 import tidy from './tidy.js';
-export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy];
+import notebook from './notebook.js';
+export default [check, jdebug, pydebug, data, github, robot, update, tests, history, tidy, notebook];

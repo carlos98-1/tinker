@@ -54,6 +54,7 @@ export default m => {
     }
     return to;
   }
+  m.pythonHelpers = helpers;
   async function collect() {
     if (busy) { again = true; return; }
     busy = true;

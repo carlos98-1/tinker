@@ -37,7 +37,7 @@ public class Debugger {
   Debugger(Path classes, String main) { this.classes = classes; this.main = main; }
 
   public static void main(String[] a) throws Exception {
-    Debugger d = new Debugger(Paths.get(a[0]), a[1]);
+    Debugger d = a.length > 2 ? new Recorder(Paths.get(a[0]), a[1], Paths.get(a[2])) : new Debugger(Paths.get(a[0]), a[1]);
     ListeningConnector c = Bootstrap.virtualMachineManager().listeningConnectors().stream().filter(x -> x.name().equals("com.sun.jdi.SocketListen")).findFirst().get();
     Map<String, Connector.Argument> args = c.defaultArguments();
     args.get("localAddress").setValue("127.0.0.1"); args.get("port").setValue("0");
@@ -46,9 +46,11 @@ public class Debugger {
     say("{\"event\":\"listening\",\"port\":" + at.substring(at.lastIndexOf(':') + 1) + "}");
     VirtualMachine vm = c.accept(args); c.stopListening(args);
     try { d.run(vm); } catch (VMDisconnectedException e) { /* the program ended */ }
-    System.exit(0);
+    d.over(); System.exit(0);
   }
   static synchronized void say(String json) { out.print(json + "\n"); out.flush(); }
+
+  void over() { }
 
   /* ---------- commands ---------- */
   void commands() {
@@ -448,5 +450,140 @@ public class Debugger {
     StringBuilder b = new StringBuilder("\"");
     for (char c : s.toCharArray()) if (c == '"' || c == '\\') b.append('\\').append(c); else if (c < 32 || c >= 0x7f && c < 0xa0 || c == 0x2028 || c == 0x2029 || Character.isSurrogate(c)) b.append(String.format("\\u%04x", (int) c)); else b.append(c);
     return b.append('"').toString();
+  }
+}
+
+// Watch It Run: instead of stopping, it writes down the variables at every line, and Tinker plays them back afterwards.
+// What it writes is the same as python/charts/tinker_watch.py.
+class Recorder extends Debugger {
+  static final int MOST_STEPS = 1000, MOST_THINGS = 350, MOST_FRAMES = 12; static final long MOST_BYTES = 12_000_000;
+  final Path to; final List<String> steps = new ArrayList<>(); final StringBuilder output = new StringBuilder(); long size; boolean done, more; int depth; long began = System.nanoTime();
+  final Set<ReferenceType> printers = new HashSet<>(); ThreadReference mainThread; String last = "";
+  Recorder(Path classes, String main, Path to) { super(classes, main); this.to = to; }
+
+  @Override void started() {
+    readLines(); ask = vm.eventRequestManager();
+    ClassPrepareRequest c = ask.createClassPrepareRequest(); for (String s : NOT_THEIRS) c.addClassExclusionFilter(s);
+    c.setSuspendPolicy(EventRequest.SUSPEND_ALL); c.enable();
+    ExceptionRequest x = ask.createExceptionRequest(null, false, true); x.setSuspendPolicy(EventRequest.SUSPEND_ALL); x.enable();
+    say("{\"event\":\"ready\"}");
+  }
+  // What the program prints is taken from the few methods every print ends up in.
+  void listen() {
+    for (ReferenceType t : vm.classesByName("java.io.PrintStream")) if (printers.add(t)) for (Method m : t.methods()) {
+      String k = m.name() + m.signature();
+      if (k.equals("write(Ljava/lang/String;)V") || k.equals("writeln(Ljava/lang/String;)V") || k.equals("newLine()V")) { BreakpointRequest b = ask.createBreakpointRequest(m.location()); b.addThreadFilter(mainThread); b.setSuspendPolicy(EventRequest.SUSPEND_ALL); b.enable(); }
+    }
+  }
+  void heard(StackFrame f) {
+    if (output.length() > 200_000 || !steps.isEmpty() && steps.get(steps.size() - 1).startsWith("{\"e\":\"error\"")) return;
+    String k = f.location().method().name(); List<Value> a = f.getArgumentValues();
+    if (!a.isEmpty()) output.append(a.get(0) instanceof StringReference ? ((StringReference) a.get(0)).value() : "null");
+    if (k.endsWith("ln") || k.equals("newLine")) output.append('\n');
+  }
+  @Override void run(VirtualMachine v) throws InterruptedException {
+    synchronized (this) { vm = v; } Thread g = new Thread(this::guard); g.setDaemon(true); g.start();
+    for (;;) {
+      EventSet s = vm.eventQueue().remove(); heardAt = System.nanoTime();
+      synchronized (this) {
+        for (Event e : s) try {
+          if (e instanceof VMStartEvent) started();
+          else if (e instanceof VMDeathEvent || e instanceof VMDisconnectEvent) return;
+          else if (done) continue;
+          else if (e instanceof ClassPrepareEvent) { if (mainThread == null) prepared(((ClassPrepareEvent) e).referenceType()); }
+          else if (e instanceof BreakpointEvent && e.request() == first) {
+            thread = mainThread = ((BreakpointEvent) e).thread(); ask.deleteEventRequest(first); first = null; listen();
+            StepRequest r = ask.createStepRequest(thread, StepRequest.STEP_LINE, StepRequest.STEP_INTO); for (String n : NOT_THEIRS) r.addClassExclusionFilter(n); r.setSuspendPolicy(EventRequest.SUSPEND_ALL); r.enable();
+            MethodExitRequest m = ask.createMethodExitRequest(); m.addThreadFilter(thread); for (String n : NOT_THEIRS) m.addClassExclusionFilter(n); m.setSuspendPolicy(EventRequest.SUSPEND_ALL); m.enable();
+            line(((BreakpointEvent) e).location());
+          }
+          else if (e instanceof BreakpointEvent) heard(thread.frame(0));
+          else if (e instanceof StepEvent) line(((StepEvent) e).location());
+          else if (e instanceof MethodExitEvent) {
+            MethodExitEvent m = (MethodExitEvent) e; if (shown(m.location()) && !made(m.method()) && !(m.returnValue() instanceof VoidValue) && !(m.method().isSynthetic() && !m.method().name().startsWith("lambda$"))) snap("back", m.location().lineNumber(), called(m.location()) + " gives back " + show(m.returnValue(), 0));
+          }
+          else if (e instanceof ExceptionEvent && ((ExceptionEvent) e).thread().equals(mainThread)) {
+            List<StackFrame> f = frames(); int i = first(f);
+            if (i >= 0) { String[] why = exception(((ExceptionEvent) e).exception(), f.get(i).location()); snap("error", why[2] != null ? Integer.parseInt(why[2]) : thread.frame(i).location().lineNumber(), why[0] + (why[1] == null ? "" : ": " + why[1])); }
+          }
+        } catch (IncompatibleThreadStateException | InvalidStackFrameException | ObjectCollectedException x) { /* leave this step out */ }
+        // Long or endless programs are recorded up to here, then left to run by themselves.
+        if (more && !done) { done = true; write(); vm.dispose(); return; }
+        s.resume();
+      }
+    }
+  }
+  @Override void over() { write(); }
+  // A loop on a single line never reaches a new line, so nothing would ever be written. Waiting for someone to type is fine.
+  volatile long heardAt = System.nanoTime();
+  void guard() {
+    for (;;) {
+      try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+      synchronized (this) {
+        if (done || mainThread == null) { if (done) return; continue; }
+        if (System.nanoTime() - heardAt < 6_000_000_000L) continue;
+        try {
+          vm.suspend(); boolean waits = mainThread.status() != ThreadReference.THREAD_STATUS_RUNNING;
+          for (StackFrame f : mainThread.frames(0, Math.min(12, mainThread.frameCount()))) if (f.location().declaringType().name().matches("java\\.io\\.(FileInputStream|Console.*)|sun\\.nio\\..*|java\\.net\\..*")) waits = true;
+          vm.resume(); heardAt = System.nanoTime(); if (waits) continue;
+          done = more = true; write(); vm.dispose();
+        } catch (VMDisconnectedException | IncompatibleThreadStateException e) { /* ending */ }
+      }
+    }
+  }
+
+  void line(Location l) throws IncompatibleThreadStateException {
+    int was = depth; depth = thread.frameCount();
+    if (depth < was || !shown(l) || made(l.method())) return;            // coming back into a line that has already been shown
+    snap("line", l.lineNumber(), "");
+  }
+  // Every enum has a few methods nobody wrote.
+  static boolean made(Method m) { return m.declaringType() instanceof ClassType && ((ClassType) m.declaringType()).isEnum() && m.name().matches("values|valueOf|\\$values|<clinit>"); }
+  void snap(String kind, int line, String text) throws IncompatibleThreadStateException {
+    List<StackFrame> all = frames(); int total = 0; StringBuilder b = new StringBuilder(); String src = ""; int[] left = { MOST_THINGS }; Map<Long, String> seen = new HashMap<>(); List<Location> at = new ArrayList<>(); List<Integer> which = new ArrayList<>();
+    for (int i = 0; i < all.size(); i++) { Location l = all.get(i).location(); if (shown(l)) { total++; at.add(l); which.add(i); } }
+    if (total == 0) return;
+    src = source(at.get(0).declaringType());
+    for (int i = 0; i < Math.min(total, MOST_FRAMES); i++) b.append(i > 0 ? "," : "").append("{\"name\":" + str(called(at.get(i))) + ",\"line\":" + at.get(i).lineNumber() + ",\"vars\":" + vars(which.get(i), left, seen) + "}");
+    String step = "{\"e\":" + str(kind) + ",\"src\":" + str(src) + ",\"line\":" + line + ",\"depth\":" + total + ",\"frames\":[" + b + "],\"out\":" + output.length() + (text.isEmpty() ? "" : ",\"text\":" + str(text)) + "}";
+    if (steps.size() >= MOST_STEPS || size + step.length() > MOST_BYTES || System.nanoTime() - began > 60_000_000_000L && steps.size() > 50) { more = true; return; }
+    size += step.length(); steps.add(step);
+  }
+  String vars(int i, int[] left, Map<Long, String> seen) {
+    List<String> rows = new ArrayList<>();
+    try {
+      StackFrame f = thread.frame(i); ReferenceType t = f.location().declaringType();
+      if (f.thisObject() != null && !fields(f.thisObject()).isEmpty()) rows.add(pair("this", f.thisObject(), left, seen, "this", 0));
+      try { List<LocalVariable> vars = f.visibleVariables(); Map<LocalVariable, Value> vals = f.getValues(vars); for (LocalVariable v : vars) if (!(v.name().equals("args") && vals.get(v) instanceof ArrayReference && ((ArrayReference) vals.get(v)).length() == 0)) rows.add(pair(v.name(), vals.get(v), left, seen, v.name(), 0)); } catch (AbsentInformationException e) { /* nothing recorded */ }
+      for (Field s : t.fields()) if (s.isStatic() && !s.isSynthetic() && !s.isEnumConstant() && theirs(t.name())) { Value v = t.getValue(s); if (!(v instanceof ObjectReference) || theirs(v.type().name()) || items((ObjectReference) v, 1) != null || v instanceof StringReference) rows.add(pair(simple(t) + "." + s.name(), v, left, seen, s.name(), 0)); }
+    } catch (IncompatibleThreadStateException | IndexOutOfBoundsException | InvalidStackFrameException e) { /* gone */ }
+    return "[" + String.join(",", rows) + "]";
+  }
+  String pair(String name, Value v, int[] left, Map<Long, String> seen, String path, int level) { String d; try { d = draw(v, left, seen, path, level); } catch (VMDisconnectedException e) { throw e; } catch (RuntimeException e) { d = "{\"s\":\"?\",\"t\":\"\"}"; } return "[" + str(name) + "," + d + "]"; }
+  String draw(Value v, int[] left, Map<Long, String> seen, String path, int level) {
+    left[0]--; String type = v == null ? "" : simple(v.type());
+    ObjectReference o = v instanceof ObjectReference ? (ObjectReference) v : null; Items held = o == null || o instanceof StringReference || o instanceof ClassObjectReference ? null : items(o, level < 2 ? 60 : 20);
+    boolean own = o != null && held == null && theirs(o.type().name()) && !simpleValue(o) && !o.type().name().contains("$$") && !is(o, "java.lang.Throwable") && !fields(o).isEmpty();
+    if (held == null && !own) return "{\"s\":" + str(show(v, 0)) + ",\"t\":" + str(type) + "}";
+    if (seen.containsKey(o.uniqueID())) return "{\"same\":" + str(seen.get(o.uniqueID())) + ",\"t\":" + str(type) + "}";
+    if (level > 6 || left[0] <= 0) return "{\"s\":" + str(show(v, 1)) + ",\"t\":" + str(type) + "}";
+    seen.put(o.uniqueID(), path); List<String> kids = new ArrayList<>(); String kind; int total;
+    if (held != null) {
+      total = held.total; kind = held.open.equals("{") ? "map" : o.type().name().contains("Set") ? "set" : "list";
+      for (int i = 0; i < held.of.size() && left[0] > 0; i++) { Value[] e = held.of.get(i); String k = e.length > 1 ? show(e[0], 1) : "" + i; kids.add(pair(k, e[e.length - 1], left, seen, path + "[" + k + "]", level + 1)); }
+    } else {
+      List<Field> fs = new ArrayList<>(); for (Field f : fields(o)) if (!f.isSynthetic()) fs.add(f);
+      total = fs.size(); kind = "obj"; for (Field f : fs) { if (left[0] <= 0) break; kids.add(pair(label(f), o.getValue(f), left, seen, path + "." + label(f), level + 1)); }
+    }
+    return "{\"k\":\"" + kind + "\",\"t\":" + str(type) + ",\"n\":" + total + ",\"of\":[" + String.join(",", kids) + "]}";
+  }
+  boolean wrote;
+  synchronized void write() {
+    if (wrote) return; wrote = true;
+    try {
+      Path t = to.resolveSibling(to.getFileName() + ".tmp");
+      try (Writer w = Files.newBufferedWriter(t, StandardCharsets.UTF_8)) { w.write("{\"steps\":["); for (int i = 0; i < steps.size(); i++) { if (i > 0) w.write(','); w.write(steps.get(i)); } w.write("],\"out\":" + str(output.toString()) + ",\"more\":" + more + "}"); }
+      Files.move(t, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    } catch (IOException e) { /* Tinker has gone */ }
   }
 }

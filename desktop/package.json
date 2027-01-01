@@ -1,7 +1,7 @@
 {
   "name": "tinker-desktop",
   "productName": "Tinker",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Tinker for Mac: a code editor with real folders, a terminal, Git and debugging",
   "scripts": {
@@ -9,9 +9,8 @@
     "start": "electron app"
   },
   "news": [
-    "Rename a variable, method or class everywhere at once: put the cursor on it and press F2",
-    "Tidy Up Code fixes your spacing and indentation: Shift+Option+F",
-    "Earlier Versions: see what a file looked like before, and bring it back",
-    "Two files side by side: Cmd+\\, or hold Option and click a file"
+    "Watch It Run: step through your program forwards and backwards, with lists and objects drawn as it goes. Press F6",
+    "Jupyter notebooks (.ipynb) open, run and save in Tinker, without installing Jupyter",
+    "Charts and tables show up under the notebook cell that made them"
   ]
 }
